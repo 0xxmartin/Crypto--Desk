@@ -1,0 +1,11 @@
+# ===== 源码备份用 .gitignore =====
+# 构建产物（由 tools/publish.sh 从源码重建，无需备份）
+dist/
+# wrangler 本地登录态与缓存（含credentials，绝不入库）
+.wrangler/
+# 依赖与日志
+node_modules/
+*.log
+.DS_Store
+# 临时诊断文件
+_tmp_*.json

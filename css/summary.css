@@ -1,0 +1,72 @@
+/* 每日观点摘要 — 一页 A4，屏幕预览 + 打印友好 */
+:root {
+  --ink: #101828; --muted: #475467; --dim: #6b7688;
+  --line: #dfe5ef; --blue: #1d4ed8; --cyan: #0b7285;
+  --amber: #b45309; --red: #c81e3b; --green: #087443;
+  --paper: #fff; --panel: #f7f9fc;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #e8ecf3; color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+body { padding: 22px 12px 40px; }
+.mono { font-family: "JetBrains Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+.sheet {
+  width: 210mm; min-height: 297mm; margin: 0 auto; padding: 14mm 15mm;
+  background: var(--paper); border-radius: 4px; box-shadow: 0 12px 40px rgba(16,24,40,.16);
+  display: flex; flex-direction: column; font-size: 9.5pt; line-height: 1.5;
+}
+
+/* 页眉 */
+.hd { border-bottom: 2px solid var(--blue); padding-bottom: 9px; }
+.hd-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.brand { font-size: 9pt; font-weight: 800; letter-spacing: .4px; color: var(--ink); }
+.brand span { color: var(--dim); font-weight: 600; font-size: 8pt; letter-spacing: 1px; }
+.stamp { font-size: 8.5pt; color: var(--muted); text-align: right; }
+.hd h1 { font-size: 19pt; line-height: 1.25; margin: 9px 0 5px; letter-spacing: -.4px; }
+.hd .sub { font-size: 9pt; color: var(--muted); }
+.warn { margin-top: 7px; font-size: 8pt; color: #7c4a03; background: #fff7e6; border-left: 3px solid var(--amber); padding: 4px 8px; border-radius: 0 4px 4px 0; }
+
+/* 关键数字 */
+.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0 4px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px 6px; min-width: 0; }
+.kpi .l { font-size: 7.5pt; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .v { font-size: 13pt; font-weight: 800; letter-spacing: -.3px; margin: 2px 0 1px; white-space: nowrap; }
+.kpi .d { font-size: 7.5pt; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pos { color: var(--red); } .neg { color: var(--green); } .neu { color: var(--muted); }
+
+/* 区块 */
+.block { margin-top: 13px; }
+.block h2 { font-size: 10pt; font-weight: 800; color: var(--ink); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 7px; display: flex; align-items: center; gap: 7px; }
+.block h2 span { font-size: 8pt; color: #fff; background: var(--blue); border-radius: 3px; padding: 1px 5px; letter-spacing: .5px; }
+.block h2 small { margin-left: auto; font-size: 8pt; font-weight: 500; color: var(--dim); }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* 核心观点 */
+.notes { display: grid; gap: 6px; }
+.note { border-left: 3px solid var(--blue); background: var(--panel); border-radius: 0 5px 5px 0; padding: 5px 9px; }
+.note .tx { font-size: 9pt; line-height: 1.48; }
+.note .meta { margin-top: 3px; font-size: 7.5pt; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.note .drv { font-weight: 800; color: var(--blue); }
+.note .src { color: var(--dim); }
+
+/* 关键价位 / 执行纪律 */
+.quote { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; font-size: 8.8pt; line-height: 1.55; color: var(--ink); }
+
+/* 页脚 */
+footer { margin-top: auto; padding-top: 9px; border-top: 1px solid var(--line); font-size: 7.5pt; color: var(--dim); line-height: 1.5; }
+footer .disc { margin-top: 3px; }
+
+@media (max-width: 900px) {
+  .sheet { width: 100%; min-height: 0; padding: 20px; }
+  .kpis { grid-template-columns: repeat(3, 1fr); }
+  .split { grid-template-columns: 1fr; }
+}
+
+@page { size: A4 portrait; margin: 12mm; }
+@media print {
+  html, body { background: #fff; padding: 0; }
+  .sheet { width: auto; min-height: 0; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+  .kpi, .note, .quote { break-inside: avoid; }
+  .block, .hd, footer { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -1,0 +1,41 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><title>PENDING</title></head><body>
+<script>
+(function () {
+  var TICKERS = ['BTC','ETH','SOL','XRP','BNB','DOGE','ZEC','HYPE','UNI','OKB'];
+  var CG = {BTC:'bitcoin',ETH:'ethereum',SOL:'solana',XRP:'ripple',BNB:'binancecoin',DOGE:'dogecoin',ZEC:'zcash',HYPE:'hyperliquid',UNI:'uniswap',OKB:'okb'};
+  var SRC = [
+    { n:'CoinGecko', u:function(){ return 'https://api.coingecko.com/api/v3/simple/price?ids='+TICKERS.map(function(t){return CG[t];}).join(',')+'&vs_currencies=usd&include_24hr_change=true'; },
+      p:function(j){ var o={}; TICKERS.forEach(function(t){ var q=j[CG[t]]; if(q&&isFinite(q.usd)&&q.usd>0) o[t]={p:q.usd,chg:isFinite(q.usd_24h_change)?q.usd_24h_change:0}; }); return o; } },
+    { n:'Binance', u:function(){ return 'https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(TICKERS.map(function(t){return t+'USDT';}))); },
+      p:function(j){ var o={}; if(!Array.isArray(j)) return o; j.forEach(function(q){ var t=(q.symbol||'').replace(/USDT$/,''); if(TICKERS.indexOf(t)>=0&&isFinite(+q.lastPrice)&&+q.lastPrice>0) o[t]={p:+q.lastPrice,chg:isFinite(+q.priceChangePercent)?+q.priceChangePercent:0}; }); return o; } },
+    { n:'Gate', u:function(){ return 'https://api.gateio.ws/api/v4/spot/tickers'; },
+      p:function(j){ var o={}; if(!Array.isArray(j)) return o; j.forEach(function(q){ var t=(q.currency_pair||'').replace(/_USDT$/,''); if(TICKERS.indexOf(t)>=0&&isFinite(+q.last)&&+q.last>0) o[t]={p:+q.last,chg:isFinite(+q.change_percentage)?+q.change_percentage:0}; }); return o; } }
+  ];
+  var si=0, tries=0;
+  function nowParts(){
+    var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());
+    var o={}; p.forEach(function(x){o[x.type]=x.value;}); return o;
+  }
+  function attempt(){
+    if(si>=SRC.length){
+      if(tries>=2){ document.title='PRICE1 :: {"error":"all sources failed"}'; return; }
+      tries++; si=0; setTimeout(attempt, 2500*tries); return;
+    }
+    var s=SRC[si++], ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+    var tm=setTimeout(function(){if(ctrl)ctrl.abort();},7000);
+    fetch(s.u(), ctrl?{signal:ctrl.signal,cache:'no-store'}:{cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(function(j){
+        clearTimeout(tm);
+        var o=s.p(j)||{}, out=[], n=0;
+        TICKERS.forEach(function(t){ var q=o[t]; if(q&&isFinite(q.p)&&q.p>0){ out.push({t:t,p:q.p,chg:q.chg}); n++; } });
+        if(!n) throw new Error('empty');
+        var np=nowParts();
+        document.title='PRICE1 :: '+JSON.stringify({ date:np.month+'/'+np.day, time:np.hour+':'+np.minute, src:s.n, stocks:out });
+      })
+      .catch(function(){ clearTimeout(tm); attempt(); });
+  }
+  setTimeout(function(){ if(document.title==='PENDING') document.title='PRICE1 :: {"error":"timeout"}'; }, 38000);
+  attempt();
+})();
+</script></body></html>

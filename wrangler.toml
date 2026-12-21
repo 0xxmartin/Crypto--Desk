@@ -1,0 +1,8 @@
+name = "crypto-desk"
+compatibility_date = "2026-12-17"
+pages_build_output_dir = "dist"
+
+# 云端每日快照（由 crypto-desk-cron Worker 的 Cron 写入，/api/daily Pages Function 读取）
+[[kv_namespaces]]
+binding = "DAILY_KV"
+id = "aaf52c9238ed42b4aeddac59a7bb944b"

@@ -1,0 +1,16 @@
+name = "crypto-desk-cron"
+main = "src/index.js"
+compatibility_date = "2026-12-17"
+
+# 与 Pages 项目 crypto-desk 共用同一个 KV：cron 写入 "daily"，/api/daily 读取
+[[kv_namespaces]]
+binding = "DAILY_KV"
+id = "aaf52c9238ed42b4aeddac59a7bb944b"
+
+# Cron 触发时间一律 UTC：每小时整点执行 = 北京时间每小时整点（资讯与观点同步刷新）
+[triggers]
+crons = ["0 * * * *"]
+
+[vars]
+# 手动触发 /run?key=... 的口令（仅用于部署后立即灌入首份快照与排查，不含敏感数据）
+RUN_KEY = "cd-cloud-2026-run"

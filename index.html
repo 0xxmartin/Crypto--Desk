@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>加密资产监控台 · Crypto Desk</title>
+<script>
+/* 运行期诊断钩子：记录脚本错误，供页面自检与回归测试读取 */
+window.__errs = [];
+window.addEventListener('error', function (e) { window.__errs.push((e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno); });
+window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__errs.push('REJ ' + (r && r.message ? r.message : String(r))); });
+</script>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/crypto.css">
+</head>
+<body class="light">
+<div id="stage" class="light">
+<script>
+/* 默认浅色：仅当用户此前手动切到深色时，在首屏绘制前恢复深色，避免闪烁 */
+try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.classList.remove('light'); document.getElementById('stage').classList.remove('light'); } } catch (e) {}
+</script>
+  <div class="bg-grid"></div>
+  <div class="glow b"></div>
+  <div class="glow p"></div>
+
+  <div class="ui">
+    <!-- ============ 顶栏 ============ -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="32" height="32">
+            <defs><linearGradient id="lg-b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5B8CFF"/><stop offset="1" stop-color="#9B6BFF"/></linearGradient></defs>
+            <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#lg-b)"/>
+            <rect x="1.5" y="1.5" width="29" height="29" rx="8.5" fill="none" stroke="rgba(255,255,255,.28)"/>
+            <path fill="#fff" fill-rule="evenodd" d="M12.6 8.4h5.1c2.5 0 4.2 1.2 4.2 3.2 0 1.4-.8 2.4-2.1 2.8 1.6.4 2.7 1.5 2.7 3.1 0 2.4-1.9 3.9-4.8 3.9h-5.1V8.4zm2.5 2v2.9h2.2c1.1 0 1.8-.6 1.8-1.5s-.7-1.4-1.8-1.4h-2.2zm0 4.5v3.2h2.5c1.2 0 2-.6 2-1.6s-.8-1.6-2-1.6h-2.5z"/>
+            <path d="M14.8 5.6v2.6M18.2 5.6v2.6M14.8 22v2.6M18.2 22v2.6" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-txt">
+          <div class="name">加密资产监控台</div>
+          <div class="sub">CRYPTO DESK · 7×24 现货与永续</div>
+        </div>
+      </div>
+      <div class="search" id="search">
+        <span>⌕</span><span>搜索或运行命令…</span><kbd>Ctrl + K</kbd>
+      </div>
+      <nav class="views" id="views">
+        <button data-view="market" class="active">行情<span class="dot" id="dot-market"></span></button>
+        <button data-view="deriv">衍生品</button>
+        <button data-view="chain">链上·资讯<span class="dot" id="dot-chain"></span></button>
+        <button data-view="airdrop">空投</button>
+        <button data-view="plan">交易计划</button>
+        <button data-view="call">观点</button>
+        <button data-view="model">估值</button>
+        <button data-view="outputs">产出<span class="dot" id="dot-outputs"></span></button>
+        <button data-view="settings">设置</button>
+      </nav>
+      <div class="top-right">
+        <a class="qbtn summary-link" href="summary.html" target="_blank" rel="noopener" title="打开每日观点摘要（可打印为一页 A4）">▤ 摘要页</a>
+        <div class="theme-switch" id="theme-switch" role="group" aria-label="界面主题">
+          <button type="button" data-theme="dark" title="深色界面" aria-label="深色界面">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.2 10.4A5.6 5.6 0 0 1 5.6 2.8 5.6 5.6 0 1 0 13.2 10.4Z" fill="currentColor"/></svg><span>深色</span>
+          </button>
+          <button type="button" data-theme="light" title="浅色界面" aria-label="浅色界面">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="currentColor"/><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1v1.7M8 13.3V15M1 8h1.7M13.3 8H15M3.1 3.1l1.2 1.2M11.7 11.7l1.2 1.2M12.9 3.1l-1.2 1.2M4.3 11.7l-1.2 1.2"/></g></svg><span>浅色</span>
+          </button>
+        </div>
+        <div class="clock">
+          <div class="t mono" id="clock">--:--:--</div>
+          <div class="d"><span id="clock-date">—</span> · 北京时间 UTC+8<span class="sess" id="session">7×24</span></div>
+        </div>
+        <div class="ic" title="距离下一次永续资金费率结算">
+          <div class="l">距资金费结算</div>
+          <div class="v mono" id="fund-count">--:--:--</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ 主体 ============ -->
+    <div class="body">
+      <!-- 左栏 -->
+      <aside class="col">
+        <div class="card stocks">
+          <div class="card-h stocks-h"><span class="t">自选交易对</span><button class="qbtn" id="btn-refresh" title="立即刷新全部实时数据">↻ 刷新</button></div>
+          <div id="watch"></div>
+        </div>
+        <div class="card feeds-card">
+          <div class="card-h"><span class="t">链上恐慌数据</span><span class="s" id="term-status">云端 · —</span></div>
+          <div class="feeds pn-panel" id="panic"></div>
+        </div>
+        <div class="card tree">
+          <div class="card-h"><span class="t">工作区</span><span class="s" id="file-count">6 个文件</span></div>
+          <div class="list" id="tree"></div>
+        </div>
+      </aside>
+
+      <!-- 主视图 -->
+      <main class="main">
+        <!-- 行情终端 -->
+        <section class="view active" id="view-market">
+          <div class="card term-head" id="term-head"></div>
+          <div class="term-bar">
+            <div class="seg" id="tf-bar">
+              <button data-tf="1m">1分</button><button data-tf="5m">5分</button><button data-tf="15m" class="active">15分</button><button data-tf="1h">1小时</button><button data-tf="4h">4小时</button><button data-tf="1d">日线</button><button data-tf="1w">周线</button>
+            </div>
+            <div class="term-hint">点击关键价位可填入交易计划入场价</div>
+          </div>
+          <div class="term-row">
+            <div class="card chart-card">
+              <div class="chart-wrap" id="term-chart"><div class="tooltip" id="term-tip"></div></div>
+            </div>
+          </div>
+          <div class="term-row2">
+            <div class="card">
+              <div class="card-h"><span class="t">关键价位 · 实时推导</span><span class="s">由 K 线高低点与 ATR 计算</span></div>
+              <div class="ladder" id="term-levels"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 衍生品 -->
+        <section class="view" id="view-deriv">
+          <div class="trade-kpis deriv-kpis" id="deriv-kpis"></div>
+          <div class="deriv-row">
+            <div class="card"><div class="card-h"><span class="t">资金费率历史</span><span class="s" id="deriv-funding-meta">每 8 小时结算 · %</span></div><div class="card-b pad0 dchart" id="deriv-funding"></div></div>
+            <div class="card"><div class="card-h"><span class="t">未平仓量 OI</span><span class="s">USD · 小时级</span></div><div class="card-b pad0 dchart" id="deriv-oi"></div></div>
+          </div>
+          <div class="deriv-row">
+            <div class="card"><div class="card-h"><span class="t">账户多空比</span><span class="s">散户账户口径</span></div><div class="card-b pad0 dchart" id="deriv-ls"></div></div>
+            <div class="card"><div class="card-h"><span class="t">主动买卖比</span><span class="s">Taker 口径</span></div><div class="card-b pad0 dchart" id="deriv-taker"></div></div>
+          </div>
+          <div class="card deriv-notes-card">
+            <div class="card-h"><span class="t">衍生品解读</span><span class="s">由实时读数生成，仅作结构描述</span></div>
+            <div class="deriv-notes" id="deriv-notes"></div>
+          </div>
+        </section>
+
+        <!-- 链上 · 资讯 -->
+        <section class="view" id="view-chain">
+          <div class="chain-row">
+            <div class="card">
+              <div class="card-h"><span class="t">恐惧与贪婪指数</span><span class="s" id="chain-fng-now"></span></div>
+              <div class="card-b pad0 dchart" id="chain-fng"></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">资金与链上读数</span><span class="s" id="chain-asof"></span></div>
+              <div class="chain-micro" id="chain-micro"></div>
+            </div>
+          </div>
+          <div class="chain-row2">
+            <div class="card">
+              <div class="card-h"><span class="t">资讯流</span><span class="s" id="news-count"></span></div>
+              <div class="news-feed" id="news"></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">论点跟踪</span><span class="s" id="thesis-src">—</span></div>
+              <div class="thesis" id="thesis"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 空投 -->
+        <section class="view" id="view-airdrop">
+          <div class="card ad-head" id="ad-head"></div>
+          <div class="ad-row">
+            <div class="card ad-list-card">
+              <div class="card-h"><span class="t">活跃空投</span><span class="s" id="ad-list-src">—</span></div>
+              <div class="ad-list" id="ad-list"></div>
+            </div>
+            <div class="ad-side">
+              <div class="card ad-news-card">
+                <div class="card-h"><span class="t">空投资讯</span><span class="s" id="ad-news-src">—</span></div>
+                <div class="ad-news" id="ad-news"></div>
+              </div>
+              <div class="card ad-tips-card">
+                <div class="card-h"><span class="t">空投安全提示</span><span class="s">静态提示 · 非投资建议</span></div>
+                <div class="ad-tips">
+                  <div class="ad-tip"><i>✓</i><span>不泄露助记词、私钥或验证码：任何“领空投”索要这些信息的一律是诈骗。</span></div>
+                  <div class="ad-tip"><i>✓</i><span>只从项目官方 X / 官网 / 文档核对链接，警惕仿冒域名与“客服私信”。</span></div>
+                  <div class="ad-tip"><i>✓</i><span>交互用独立小额钱包，完成后定期撤销不必要的代币授权（revoke）。</span></div>
+                  <div class="ad-tip"><i>✓</i><span>“先转币 / 先付费才能领空投”基本都是骗局；空投信息为公开资讯聚合，不构成参与建议。</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 交易计划 -->
+        <section class="view" id="view-plan">
+          <div class="plan-row">
+            <div class="card">
+              <div class="card-h"><span class="t">关键价位</span><span class="s" id="plan-asof">—</span></div>
+              <div class="ladder" id="plan-levels"></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">触发信号 · 实时判定</span><span class="s">由实时读数判定</span></div>
+              <div class="triggers" id="plan-triggers"></div>
+            </div>
+          </div>
+          <div class="plan-row2">
+            <div class="card">
+              <div class="card-h"><span class="t">交易方案</span><span class="s">由实时价位与 ATR 生成 · 点击选用</span></div>
+              <div class="trade-plan"><div class="setups" id="plan-setups"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">仓位计算器 · 永续口径</span><span class="s">杠杆 / 保证金 / 强平价 / 资金费</span></div>
+              <div class="trade-plan"><div class="sizing" id="plan-calc"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 观点 -->
+        <section class="view" id="view-call">
+          <div class="card call-head">
+            <button class="pbtn" id="play" title="播放转写稿">▶</button>
+            <div>
+              <div class="ttl" id="call-title">专家观点</div>
+              <div class="sub"><span id="call-speaker">—</span> · <span id="call-count">—</span> · 已读 <span id="call-progress">0%</span></div>
+              <div class="sub call-src" id="call-src"></div>
+            </div>
+            <div class="wave" id="wave"></div>
+            <div class="mono" id="wave-time" style="font-size:11px;color:var(--muted)">00:00 / 00:00</div>
+          </div>
+          <div class="call" id="call-area">
+            <svg class="links" id="links"></svg>
+            <div class="card tr-panel">
+              <div class="card-h"><span class="t">观点原文</span><span class="s">点击一句 → 引用到笔记</span></div>
+              <div class="tr-list" id="tr-list"></div>
+            </div>
+            <div class="card notes">
+              <div class="card-h"><span class="t">笔记</span><span class="s" id="notes-count"></span></div>
+              <div class="hint">悬停要点可回溯到原文。把要点标记为 <b style="color:var(--purple)">模型相关</b>，“更新估值”会读取它们。</div>
+              <div class="bullets" id="bullets"></div>
+              <div class="notes-foot">
+                <button class="btn primary sm" id="send-model">发送到更新估值 →</button>
+                <span class="mono" id="notes-mr" style="font-size:10px;color:var(--muted)"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 估值 -->
+        <section class="view" id="view-model">
+          <div class="model-top">
+            <div class="card tp-card" id="tp-card"></div>
+            <div class="card tie" id="tie-card"></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="subtabs" id="model-tabs">
+              <button data-t="overview" class="active">概览</button>
+              <button data-t="workbook">Excel 工作簿 <span class="mono" id="xl-fcount" style="font-size:10px;color:var(--muted)"></span></button>
+            </div>
+            <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+              <span class="ver" id="ver-badge">—</span>
+              <button class="btn sm" id="btn-history">历史版本</button>
+              <button class="btn sm green" id="btn-save">保存版本</button>
+              <button class="btn sm primary" id="btn-export">导出 .xlsx</button>
+            </div>
+          </div>
+          <div class="model-body" id="model-overview">
+            <div class="card inputs-panel" id="inputs"></div>
+            <div class="charts" id="charts"></div>
+          </div>
+          <div class="xl-wrap" id="model-workbook" style="display:none">
+            <div class="xl-top">
+              <div class="xl-name" id="xl-name">B6</div>
+              <div class="xl-checks" id="xl-checks"></div>
+            </div>
+            <div class="xl-fx"><span style="color:#666">fx</span><div class="fx" id="xl-fx"></div></div>
+            <div class="xl-main">
+              <div class="xl-scroll" id="xl-scroll"></div>
+              <div class="xl-side" id="xl-side"></div>
+            </div>
+            <div class="xl-tabs" id="xl-tabs"></div>
+          </div>
+        </section>
+
+        <!-- 产出 -->
+        <section class="view" id="view-outputs">
+          <div class="outputs">
+            <div class="card">
+              <div class="card-h"><span class="t">Excel 导出</span><span class="s" id="exp-count"></span></div>
+              <div class="timeline" id="timeline"></div>
+            </div>
+            <div class="card out-main">
+              <div class="out-tabs">
+                <div class="subtabs" id="out-tabs">
+                  <button data-t="excel" class="active">Excel</button>
+                  <button data-t="dashboard">仪表盘</button>
+                  <button data-t="compare">对比</button>
+                </div>
+                <button class="btn sm" id="btn-download" style="margin-left:auto">↓ 下载 .xlsx</button>
+              </div>
+              <div class="out-body" id="out-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 设置 -->
+        <section class="view" id="view-settings">
+          <div class="settings">
+            <div class="card">
+              <div class="card-h"><span class="t">云端行情与数据源</span></div>
+              <div class="card-b">
+                <div class="set-row"><div class="l">行情聚合<small>Cloudflare 边缘聚合 Gate / Bybit / HTX 公开接口；浏览器直连币安 / OKX / Gate / CoinGecko 兜底</small></div><b class="mono">云端</b></div>
+                <div class="set-row"><div class="l">每日快照<small>云端定时任务每日 10:00 / 15:00（UTC+8）自动抓取行情、资金费、OI、爆仓、恐惧贪婪、快讯与云端纪要，不依赖本机开机</small></div><b class="mono">2 次/日</b></div>
+                <div class="set-row"><div class="l">刷新节奏<small>K 线与行情 5 秒 · 衍生品 20 秒 · 自选与恐慌数据 60 秒</small></div><b class="mono">5 / 20 / 60s</b></div>
+                <div class="set-row"><div class="l">时区<small>全站时间统一按北京时间显示</small></div><b class="mono">UTC+8</b></div>
+                <div class="set-row"><div class="l">交易时段<small>加密市场全年无休</small></div><b class="mono">7 × 24</b></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">交易默认值</span></div>
+              <div class="card-b">
+                <div class="set-row"><div class="l">维持保证金率假设<small>用于估算强平价，实际以交易所档位为准</small></div><b class="mono">0.40%</b></div>
+                <div class="set-row"><div class="l">单边 taker 手续费假设<small>用于估算往返手续费</small></div><b class="mono">0.050%</b></div>
+                <div class="set-row"><div class="l">默认保证金模式<small>仓位计算器初始模式</small></div><b class="mono">逐仓</b></div>
+                <div class="set-row"><div class="l">默认周期<small>行情终端初始 K 线周期</small></div><b class="mono">15 分</b></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">HY4 助手</span></div>
+              <div class="card-b" id="settings-ai">
+                <div class="set-row"><div class="l">模型<small>面向研究、带工作簿工具的智能体</small></div><b class="mono">hy-4-research</b></div>
+                <div class="set-row"><div class="l">选中即引用<small>选中观点句子时自动生成一条笔记</small></div><div class="switch" data-set="autocite"></div></div>
+                <div class="set-row"><div class="l">分步展示执行过程<small>关闭后跳过步骤动画直接出结果</small></div><div class="switch on" data-set="steps"></div></div>
+                <div class="set-row"><div class="l">突发资讯提示音</div><div class="switch" data-set="sound"></div></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">显示</span></div>
+              <div class="card-b" id="settings-display">
+                <div class="set-row"><div class="l">涨跌配色<small>默认红涨绿跌，可切换为绿涨红跌</small></div><div class="switch on" data-set="redup"></div></div>
+                <div class="set-row"><div class="l">重置工作台<small>重新载入页面并清空本地缓存</small></div><button class="btn sm" id="btn-reset">重置</button></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">快捷键</span></div>
+              <div class="card-b">
+                <div class="set-row"><div class="l">命令面板</div><kbd class="mono" style="border:1px solid var(--line2);padding:2px 6px;border-radius:5px">Ctrl + K</kbd></div>
+                <div class="set-row"><div class="l">引用选中的观点句子</div><kbd class="mono" style="border:1px solid var(--line2);padding:2px 6px;border-radius:5px">Alt + C</kbd></div>
+                <div class="set-row"><div class="l">切换 行情 / 衍生品 / 链上 / 交易计划 / 观点 / 估值 / 产出 / 设置</div><kbd class="mono" style="border:1px solid var(--line2);padding:2px 6px;border-radius:5px">1 – 8</kbd></div>
+                <div class="set-row"><div class="l">编辑单元格 → 重算工作簿</div><kbd class="mono" style="border:1px solid var(--line2);padding:2px 6px;border-radius:5px">Enter</kbd></div>
+                <div class="set-row"><div class="l">保存估值版本</div><kbd class="mono" style="border:1px solid var(--line2);padding:2px 6px;border-radius:5px">Ctrl + S</kbd></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><span class="t">数据边界</span></div>
+              <div class="card-b">
+                <div class="set-row"><div class="l">实时层<small>K 线、行情、资金费率、OI、多空比、主动买卖、恐惧贪婪、24h 爆仓 — Cloudflare 边缘 /api/live 实时聚合公开接口</small></div><b class="mono">云端实时</b></div>
+                <div class="set-row"><div class="l">每日层<small>资讯、观点、链上恐慌读数与 ETF 读数 — 云端定时任务每日 10:00 / 15:00 写入 KV 快照（/api/daily），不依赖本机</small></div><b class="mono">每日 2 次</b></div>
+                <div class="set-row"><div class="l">估值层<small>Excel 工作簿 — 中长期假设，不作为日内信号</small></div><b class="mono">非实时</b></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- HY4 面板 -->
+      <aside class="card ai" id="ai">
+        <div class="ai-h">
+          <div class="orb"></div>
+          <div><div class="nm">HY4</div><div class="md">hy-4-research · 工具已开启</div></div>
+          <div class="mode" id="ai-mode">研究模式</div>
+        </div>
+        <div class="ai-flow" id="ai-flow"></div>
+        <div class="ai-body" id="ai-body"></div>
+      </aside>
+    </div>
+    <footer class="statusbar">
+      <span class="sb-l"><i class="live"></i>数据由 Cloudflare 云端聚合公开行情接口并每日自动更新，仅供研究，不构成投资建议 · Not investment advice.</span>
+      <span class="sb-r"><span>HY4 · hy-4-research</span><span class="sep">|</span><span>加密市场 7×24</span><span class="sep">|</span><span class="mono" id="ai-clock"></span></span>
+    </footer>
+  </div>
+
+  <!-- toast -->
+  <div class="toasts" id="toasts"></div>
+
+  <!-- 模态框 -->
+  <div class="overlay" id="overlay-modal">
+    <div class="modal" id="modal">
+      <div class="mh" id="modal-title"></div>
+      <div class="mb" id="modal-body"></div>
+      <div class="mf" id="modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- 命令面板 -->
+  <div class="overlay" id="overlay-palette">
+    <div class="palette">
+      <input id="palette-input" placeholder="输入命令或搜索…" autocomplete="off">
+      <div class="pl" id="palette-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/cloud-sync.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/daily-merge.js"></script>
+<script src="js/data.js"></script>
+<script src="js/crypto.js"></script>
+<script src="js/excel-engine.js"></script>
+<script src="js/model.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/app-model.js"></script>
+<script src="js/app-outputs.js"></script>
+<script src="js/app-crypto.js"></script>
+<script src="js/app-airdrop.js"></script>
+<script src="js/app-plan.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

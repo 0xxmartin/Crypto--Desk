@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每日观点摘要 · 加密资产监控台</title>
+<link rel="stylesheet" href="css/summary.css">
+</head>
+<body>
+<div class="sheet" id="sheet">
+  <header class="hd">
+    <div class="hd-top">
+      <div class="brand">加密资产监控台 <span>/ DAILY VIEW SUMMARY</span></div>
+      <div class="stamp" id="stamp"></div>
+    </div>
+    <h1 id="ttl">每日观点摘要</h1>
+    <div class="sub" id="sub"></div>
+    <div class="warn" id="warn"></div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="block">
+    <h2><span>01</span> 核心观点 <small id="notes-count"></small></h2>
+    <div class="notes" id="notes"></div>
+  </section>
+
+  <section class="block split">
+    <div>
+      <h2><span>02</span> 关键价位</h2>
+      <div class="quote" id="levels"></div>
+    </div>
+    <div>
+      <h2><span>03</span> 执行与风控</h2>
+      <div class="quote" id="discipline"></div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="src-line" id="sources"></div>
+    <div class="disc" id="disclaimer"></div>
+  </footer>
+</div>
+
+<script src="js/cloud-sync.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/daily-merge.js"></script>
+<script src="js/data.js"></script>
+<script src="js/summary.js"></script>
+</body>
+</html>

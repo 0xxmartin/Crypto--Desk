@@ -1,0 +1,56 @@
+/*
+  缓存策略：HTML 与 daily.js 不缓存（每日自动更新后刷新即生效），其余 JS/CSS 短缓存 + 重新验证。
+  同一路径只保留一条规则，避免响应头叠加。
+*/
+
+/js/cloud-sync.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/daily-merge.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/daily.js
+  Cache-Control: no-cache, must-revalidate
+
+/js/app-crypto.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/app-model.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/app-outputs.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/app-plan.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/app.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/charts.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/crypto.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/data.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/excel-engine.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/model.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/summary.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/css/crypto.css
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/css/style.css
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/css/summary.css
+  Cache-Control: public, max-age=3600, must-revalidate
+

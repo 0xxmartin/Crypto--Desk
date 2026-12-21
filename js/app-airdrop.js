@@ -1,0 +1,133 @@
+/* ------------------------------------------------------------------
+   空投视图 — 活跃空投列表（AirdropVillage / AirdropAlert）+ 空投资讯（RSS）
+   数据由 Cloudflare 边缘 /api/live?t=airdrop 聚合。云端 KV + 浏览器本地缓存均为 24 小时，
+   一天只抓取一次；手动点「刷新」才强制重新抓取。
+   仅在 http/https 下可用；本地 file:// 显示提示，不影响其他视图。
+------------------------------------------------------------------- */
+var APP = window.APP || {};
+(function () {
+  'use strict';
+  var A = APP;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var st = { data: null, at: null, src: null, err: null, loading: false, loadedAt: 0 };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function errText(e) { return e === '本地模式' ? '本地文件模式不可用，请通过线上地址访问' : (e || ''); }
+
+  function renderHead(d, err) {
+    var el = $('#ad-head'); if (!el) return;
+    var v = (d && d.lists && d.lists.village) || [], n = (d && d.news) || [];
+    var zh = 0, picks = 0;
+    n.forEach(function (x) { if (x.lang === 'zh') zh++; });
+    v.forEach(function (x) { if (x.pick) picks++; });
+    var updated = d ? String(d.updatedAt || '').replace(' UTC+8', '') : '—';
+    var sources = d
+      ? 'AirdropVillage ' + v.length + '（含精选 ' + picks + '）· 资讯 中文源 ' + zh + ' / 英文源已译 ' + (n.length - zh)
+      : (st.loading ? '正在从云端获取空投数据…' : errText(err || '暂无数据'));
+    el.innerHTML =
+      '<div class="ad-kpi"><span class="l">活跃空投</span><span class="v mono acc">' + v.length + '</span><span class="s">AirdropVillage 活跃 + 编辑精选 ' + picks + ' 个</span></div>' +
+      '<div class="ad-kpi"><span class="l">空投资讯</span><span class="v mono">' + n.length + '</span><span class="s">' + (n.length ? '中文源 ' + zh + ' · 英文源已译 ' + (n.length - zh) : '等待云端抓取') + '</span></div>' +
+      '<div class="ad-kpi"><span class="l">云端更新</span><span class="v mono" style="font-size:17px">' + esc(updated) + '</span><span class="s" title="' + esc(sources) + '">' + esc(sources) + '</span></div>' +
+      '<div class="ad-meta-col"><button class="ad-btn" id="ad-refresh"' + (st.loading ? ' disabled' : '') + '>' + (st.loading ? '↻ 抓取中' : '↻ 强制更新') + '</button><span class="ad-upd">每日更新一次 · 本地缓存 24h · UTC+8</span></div>';
+    var btn = $('#ad-refresh');
+    if (btn) btn.addEventListener('click', function () { load(true); });
+  }
+
+  function renderList(d, err) {
+    var el = $('#ad-list'); if (!el) return;
+    var list = (d && d.lists) || {}, v = list.village || [];
+    var h = '';
+    if (v.length) {
+      h += v.map(function (x, i) {
+        var diffCls = x.difficulty === '简单' ? 'easy' : x.difficulty === '中等' ? 'medium' : x.difficulty === '困难' ? 'hard' : '';
+        var meta = [];
+        if (x.pick) meta.push('<span class="ad-chip pick">编辑精选</span>');
+        if (x.difficulty) meta.push('<span class="ad-chip ' + diffCls + '">' + esc(x.difficulty) + '</span>');
+        if (x.rating !== null && x.rating !== undefined) meta.push('评分 <b>' + Number(x.rating).toFixed(1) + '</b>');
+        meta.push(x.end ? '截止 ' + esc(x.end) : '无固定截止');
+        return '<a class="ad-item" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="打开 AirdropVillage 详情（新窗口）">' +
+          '<span class="ad-rank' + (i < 3 ? ' top' : '') + '">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
+          '<span class="ad-main"><span class="ad-nm">' + esc(x.name) + (x.hot ? '<span class="ad-chip hot">热门</span>' : '') + '</span>' +
+          '<span class="ad-meta">' + meta.join('<span class="ad-dot">·</span>') + '</span></span>' +
+          '<span class="ad-arrow">↗</span></a>';
+      }).join('');
+    } else {
+      h += '<div class="empty" style="padding:26px 10px"><div class="ic">◌</div>暂未取得活跃空投列表' + (err && !st.loading ? '<br><span style="font-size:10px">' + esc(errText(err)) + '</span>' : '') + '</div>';
+    }
+    el.innerHTML = h;
+    var ls = $('#ad-list-src');
+    if (ls) ls.textContent = d ? ('AirdropVillage 活跃 + 精选 ' + v.length + ' 个 · 社区来源，仅供信息参考') : '—';
+  }
+
+  function renderNews(d, err) {
+    var el = $('#ad-news'); if (!el) return;
+    var n = (d && d.news) || [];
+    if (!n.length) {
+      el.innerHTML = '<div class="empty" style="padding:28px 10px"><div class="ic">◌</div>' +
+        (st.loading ? '正在从云端获取空投资讯…' : '暂未取得空投资讯' + (err ? '<br><span style="font-size:10px">' + esc(errText(err)) + '</span>' : '')) + '</div>';
+    } else {
+      el.innerHTML = n.map(function (x) {
+        var kindCls = x.kind === '指南' ? ' guide' : '';
+        var orig = [x.titleEn, x.descEn].filter(Boolean).join('\n\n');
+        var tip = x.translated && orig ? ' title="英文原文：' + esc(orig) + '"' : '';
+        var badge = x.translated ? '<span class="ad-n-trans">已译</span>' : '';
+        var inner = '<div class="ad-n-meta"><span class="ad-n-kind' + kindCls + '">' + esc(x.kind || '资讯') + '</span>' + badge +
+          '<span class="ad-n-src">' + esc(x.src) + '</span><span>' + esc(x.t) + '</span></div>' +
+          '<div class="ad-n-title">' + esc(x.title) + '</div>' + (x.desc ? '<div class="ad-n-desc">' + esc(x.desc) + '</div>' : '');
+        return x.url
+          ? '<a class="ad-news-item" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer"' + tip + '>' + inner + '</a>'
+          : '<div class="ad-news-item"' + tip + '>' + inner + '</div>';
+      }).join('');
+    }
+    var ns = $('#ad-news-src');
+    if (ns) ns.textContent = d ? (n.length ? n.length + ' 条 · 公开 RSS / 标签源' : '暂无') : '—';
+  }
+
+  function render() {
+    var d = st.data, err = st.err;
+    renderHead(d, err);
+    renderList(d, err);
+    renderNews(d, err);
+  }
+
+  function load(force) {
+    if (st.loading) return;
+    if (!force && st.data && Date.now() - st.loadedAt < 24 * 3600e3) return;
+    st.loading = true;
+    render();
+    var p = (window.CRYPTO && CRYPTO.airdrop) ? CRYPTO.airdrop(force) : Promise.resolve({ ok: false, err: '云端模块未加载' });
+    p.then(function (r) {
+      st.loading = false;
+      if (r && r.ok && r.data) {
+        st.data = r.data; st.at = r.at; st.src = r.src; st.err = null; st.loadedAt = Date.now();
+      } else {
+        st.err = (r && r.err) || '云端不可用';
+      }
+      render();
+    }).catch(function (e) {
+      st.loading = false;
+      st.err = String((e && e.message) || e);
+      render();
+    });
+  }
+
+  A.Airdrop = {
+    render: function () {
+      if (!$('#view-airdrop')) return;
+      render();
+      if (!st.data && !st.loading) load(false);
+    },
+    load: load,
+    init: function () {
+      if (!$('#view-airdrop')) return;
+      setInterval(function () {
+        var v = $('#view-airdrop');
+        if (v && v.classList.contains('active') && Date.now() - st.loadedAt > 24 * 3600e3) load(false);
+      }, 60 * 60e3);
+    }
+  };
+})();

@@ -1,0 +1,166 @@
+// Browser-side test driver for the crypto desk.
+// test/harness.html#<step>  — runs steps in order up to <step>, then reports in document.title
+(async function () {
+  var f = document.getElementById('f');
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  await new Promise(function (r) { if (f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentWindow.APP && f.contentWindow.APP.state) r(); else f.addEventListener('load', function () { setTimeout(r, 300); }); });
+  await wait(1500);
+  var w = f.contentWindow, A = w.APP, C = w.CRYPTO, errs = [], log = [];
+  var q = function (s) { return w.document.querySelector(s); };
+  var qa = function (s) { return Array.prototype.slice.call(w.document.querySelectorAll(s)); };
+  var click = function (sel) { var el = q(sel); if (!el) throw new Error('no element ' + sel); el.click(); };
+  var txt = function (s, n) { var el = q(s); return el ? el.innerText.replace(/\s+/g, ' ').slice(0, n || 160) : '(missing ' + s + ')'; };
+  var S = function () { return A.Crypto.S; };
+  var settle = async function (ms) {
+    var t0 = Date.now();
+    while (Date.now() - t0 < (ms || 12000)) { if (S().k && S().k.length && S().tk) return true; await wait(250); }
+    return false;
+  };
+  var feedSummary = function () {
+    var names = ['k', 'tk', 'pp', 'oi', 'fh', 'ls', 'oih', 'tkr', 'fng', 'q'];
+    return names.map(function (n) { var x = C.feed(n); return n + '=' + (!x ? 'none' : x.ok ? (x.cached ? 'cache' : 'ok') + ':' + x.src : 'FAIL'); }).join(' ');
+  };
+
+  var steps = [
+    ['boot', async function () {
+      log.push('view=' + A.state.view + ' clock=' + txt('#clock', 12) + ' fund=' + txt('#fund-count', 12));
+      log.push('watch=' + qa('#watch .stock').length + ' panic=' + qa('#panic .pn-row').length);
+      log.push('A.Crypto=' + !!A.Crypto + ' A.Plan=' + !!A.Plan + ' CRYPTO=' + !!C + ' pairs=' + C.PAIRS.length + ' tfs=' + C.TF.length);
+    }],
+    ['market', async function () {
+      var ok = await settle(15000);
+      log.push('settled=' + ok + ' pair=' + S().pair + ' tf=' + S().tf + ' k=' + (S().k ? S().k.length : 0) + ' tk=' + (S().tk ? S().tk.p : 'n/a'));
+      log.push('feeds ' + feedSummary());
+      log.push('head=' + txt('#term-head', 260));
+      log.push('chart svg=' + qa('#term-chart svg').length + ' levels=' + qa('#term-levels .lad-row').length + ' bookPanel=' + !!q('#term-book') + ' tradesPanel=' + !!q('#term-trades'));
+      log.push('levels=' + txt('#term-levels', 240));
+      log.push('status=' + txt('#term-status', 60));
+      var main = q('.main');
+      log.push('main scrollW=' + main.scrollWidth + ' clientW=' + main.clientWidth);
+    }],
+    ['pair', async function () {
+      var el = q('#watch .stock[data-t="ETH"]'); if (!el) throw new Error('no ETH in watch');
+      el.click(); await wait(600);
+      var ok = await settle(15000);
+      log.push('pair=' + S().pair + ' settled=' + ok + ' k=' + (S().k ? S().k.length : 0) + ' px=' + (S().tk ? S().tk.p : 'n/a') + ' head=' + txt('#term-head', 120));
+    }],
+    ['tf', async function () {
+      click('#tf-bar button[data-tf="1h"]'); await wait(600);
+      var ok = await settle(15000);
+      log.push('tf=' + S().tf + ' settled=' + ok + ' k=' + (S().k ? S().k.length : 0) + ' active=' + (q('#tf-bar button.active') || {}).textContent);
+    }],
+    ['deriv', async function () {
+      A.go('deriv'); await wait(400);
+      var t0 = Date.now();
+      while (Date.now() - t0 < 14000 && !(S().pp && S().oi)) await wait(300);
+      await wait(600);
+      log.push('pp=' + JSON.stringify(S().pp || null).slice(0, 240));
+      log.push('oi=' + JSON.stringify(S().oi || null).slice(0, 120) + ' ls=' + (S().ls ? S().ls.length : 0) + ' fh=' + (S().fh ? S().fh.length : 0) + ' oih=' + (S().oih ? S().oih.length : 0) + ' tkr=' + (S().tkr ? S().tkr.length : 0));
+      log.push('kpis=' + qa('#deriv-kpis > *').length + ' svgs=' + qa('#view-deriv svg').length + ' notes=' + txt('#deriv-notes', 300));
+    }],
+    ['chain', async function () {
+      A.go('chain'); await wait(400);
+      var t0 = Date.now();
+      while (Date.now() - t0 < 14000 && !S().fng) await wait(300);
+      await wait(600);
+      log.push('fng=' + JSON.stringify(S().fng || null).slice(0, 160));
+      log.push('fngNow=' + txt('#chain-fng-now', 80) + ' svgs=' + qa('#chain-fng svg').length);
+      log.push('micro=' + txt('#chain-micro', 320));
+      log.push('news=' + qa('#news > div').length + ' count=' + txt('#news-count', 40) + ' thesis=' + qa('#thesis > div').length);
+    }],
+    ['plan', async function () {
+      A.go('plan'); await wait(500);
+      await settle(8000); await wait(500);
+      log.push('levels=' + qa('#plan-levels .lad-row').length + ' triggers=' + qa('#plan-triggers > div').length + ' setups=' + qa('#plan-setups .setup').length);
+      log.push('setups=' + txt('#plan-setups', 360));
+      log.push('triggers=' + txt('#plan-triggers', 320));
+      log.push('calc=' + txt('#c-out', 420));
+      log.push('note=' + txt('#c-note', 200));
+    }],
+    ['calc', async function () {
+      var s = qa('#plan-setups .setup')[1]; if (!s) throw new Error('no setup');
+      s.click(); await wait(300);
+      var eq = q('#c-equity'); eq.value = '200000'; eq.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250);
+      var lv = q('#c-lev'); lv.value = '10'; lv.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250);
+      log.push('setup2 entry=' + q('#c-entry').value + ' stop=' + q('#c-stop').value + ' target=' + q('#c-target').value);
+      log.push('out=' + txt('#c-out', 460));
+      click('#calc-side button[data-v="short"]'); await wait(250);
+      log.push('short=' + txt('#c-out', 300));
+      click('#calc-side button[data-v="long"]'); await wait(200);
+      click('#c-checklist'); await wait(350);
+      log.push('checklist=' + txt('#modal-title', 80) + ' rows=' + qa('#modal-body table tr').length + ' body=' + txt('#modal-body', 260));
+      click('#modal-foot .btn'); await wait(200);
+    }],
+    ['call', async function () {
+      A.go('call'); await wait(400);
+      var lines = A.state.lines || [];
+      log.push('lines=' + lines.length + ' title=' + txt('#call-title', 60) + ' tr=' + qa('#tr-list > div').length);
+      if (lines[0]) { A.selectLine(lines[0].id); A.citeLine(lines[0].id); await wait(300); }
+      log.push('notes=' + A.state.notes.length + ' bullets=' + qa('#bullets .bullet').length);
+    }],
+    ['model', async function () {
+      A.go('model'); await wait(600);
+      log.push('tp=' + txt('#tp-card', 200) + ' inputs=' + qa('#inputs input').length + ' charts=' + qa('#charts svg').length);
+    }],
+    ['workbook', async function () {
+      A.setModelTab('workbook'); await wait(500);
+      log.push('cells=' + qa('#xl-scroll td').length + ' tabs=' + qa('#xl-tabs > *').length + ' checks=' + txt('#xl-checks', 120));
+    }],
+    ['outputs', async function () {
+      A.go('outputs'); await wait(600);
+      log.push('timeline=' + qa('#timeline > *').length + ' body=' + txt('#out-body', 160));
+      A.Outputs.tab = 'dashboard'; A.Outputs.render(); await wait(500);
+      log.push('dashboard svgs=' + qa('#out-body svg').length);
+      A.Outputs.tab = 'compare'; A.Outputs.render(); await wait(500);
+      log.push('compare=' + txt('#out-body', 160));
+      A.Outputs.tab = 'excel'; A.Outputs.render(); await wait(300);
+    }],
+    ['settings', async function () {
+      A.go('settings'); await wait(400);
+      log.push('cards=' + qa('#view-settings .card').length + ' switches=' + qa('#view-settings .switch').length);
+    }],
+    ['ai', async function () {
+      var ids = ['brief', 'prep', 'notes', 'model', 'export', 'pm'];
+      for (var i = 0; i < ids.length; i++) {
+        A.AI.open(ids[i]); await wait(200);
+        var cf = q('#ai-confirm'); if (!cf) { log.push('no confirm for ' + ids[i]); continue; }
+        cf.click(); await wait(500); A.AI.skipAll(); await wait(350);
+      }
+      log.push('done=' + Object.keys(A.AI.done).join(',') + ' running=' + A.state.running);
+      log.push('files=' + qa('#tree .ffile').length + ' ' + qa('#tree .ffile').map(function (e) { return e.dataset.file; }).join('|'));
+      log.push('brief=' + String(A.state.results.brief || '').replace(/<[^>]+>/g, '').slice(0, 620));
+      log.push('prep=' + String(A.state.results.prep || '').replace(/<[^>]+>/g, '').slice(0, 420));
+      log.push('pm=' + String(A.state.results.pm || '').replace(/<[^>]+>/g, '').slice(0, 900));
+    }],
+    ['light', async function () {
+      click('#theme-switch button[data-theme="light"]'); await wait(500);
+      log.push('stage=' + q('#stage').className);
+      A.go('market'); await wait(500);
+      var c = w.getComputedStyle(q('#term-head'));
+      log.push('light head color=' + c.color + ' bg=' + c.backgroundColor);
+      A.go('deriv'); await wait(400); log.push('light deriv svgs=' + qa('#view-deriv svg').length);
+      A.go('plan'); await wait(400); log.push('light calc=' + txt('#c-out', 120));
+      A.go('chain'); await wait(400); log.push('light micro=' + txt('#chain-micro', 120));
+    }],
+    ['dark', async function () {
+      click('#theme-switch button[data-theme="dark"]'); await wait(400);
+      A.go('market'); await wait(500);
+      log.push('stage=' + q('#stage').className + ' headbg=' + w.getComputedStyle(q('#term-head')).backgroundColor);
+    }],
+    ['errs', async function () {
+      var e = w.__errs || [];
+      log.push('pageErrors=' + e.length + ' :: ' + e.slice(0, 8).join(' || '));
+      log.push('final feeds ' + feedSummary());
+    }]
+  ];
+
+  var target = location.hash.slice(1) || 'errs', last = 'boot';
+  for (var i = 0; i < steps.length; i++) {
+    var name = steps[i][0]; last = name;
+    try { await steps[i][1](); } catch (e) { errs.push('STEP ' + name + ': ' + (e && e.message)); }
+    log.push('ok:' + name);
+    if (name === target) break;
+  }
+  var pe = (w.__errs || []);
+  document.title = 'DONE step=' + last + ' ERRS:' + (errs.length + pe.length) + ' :: ' + errs.concat(pe).slice(0, 12).join(' || ') + ' :: ' + log.join(' ; ');
+})();
