@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ============================================================
+# CI 部署脚本 —— 由 GitHub Actions 在 Linux 环境自动执行
+# 认证：环境变量 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
+# 流程：同步 core → 部署 Cron Worker → 构建 dist → 发布 Pages
+# 注意：functions/ 留在项目根目录，由 wrangler pages deploy 自动编译，
+#       不要拷进 dist（否则会重复），这是线上 /api/live 正常的关键。
+# ============================================================
+set -e
+cd "$(dirname "$0")/.."
+
+WRANGLER_VER="4.175.0"
+PROJECT="crypto-desk"
+
+echo "== 1/4 同步 cloud/core.js =="
+mkdir -p worker/src functions/_lib
+cp cloud/core.js worker/src/core.js
+cp cloud/core.js functions/_lib/core.js
+
+echo "== 2/4 部署 Cron Worker (crypto-desk-cron) =="
+(cd worker && npx --yes "wrangler@${WRANGLER_VER}" deploy)
+
+echo "== 3/4 构建 dist/ =="
+rm -rf dist && mkdir -p dist
+cp -r css js index.html summary.html _headers dist/
+echo "   dist 体积: $(du -sh dist | cut -f1)"
+
+echo "== 4/4 发布 Pages ($PROJECT) =="
+npx --yes "wrangler@${WRANGLER_VER}" pages deploy dist --project-name="$PROJECT" --commit-dirty=true
+
+echo "== CI 部署完成 =="
