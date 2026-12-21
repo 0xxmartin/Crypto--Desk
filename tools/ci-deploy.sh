@@ -20,6 +20,12 @@ cp cloud/core.js functions/_lib/core.js
 echo "== 2/4 部署 Cron Worker (crypto-desk-cron) =="
 (cd worker && npx --yes "wrangler@${WRANGLER_VER}" deploy)
 
+# 注入手动刷新口令（从 GitHub Actions Secret 读取，源码里不留明文）
+if [ -n "${RUN_KEY:-}" ]; then
+  echo "   注入 RUN_KEY secret"
+  (cd worker && printf '%s' "$RUN_KEY" | npx --yes "wrangler@${WRANGLER_VER}" secret put RUN_KEY)
+fi
+
 echo "== 3/4 构建 dist/ =="
 rm -rf dist && mkdir -p dist
 cp -r css js index.html summary.html _headers dist/
