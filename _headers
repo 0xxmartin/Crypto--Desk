@@ -24,6 +24,9 @@
 /js/app-plan.js
   Cache-Control: public, max-age=300, must-revalidate
 
+/js/app-bot.js
+  Cache-Control: public, max-age=300, must-revalidate
+
 /js/app.js
   Cache-Control: public, max-age=300, must-revalidate
 

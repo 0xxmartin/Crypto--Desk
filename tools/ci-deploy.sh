@@ -29,6 +29,13 @@ fi
 echo "== 3/4 构建 dist/ =="
 rm -rf dist && mkdir -p dist
 cp -r css js index.html summary.html _headers dist/
+
+# 缓存穿透：给 HTML 里的 JS/CSS 引用注入版本号（?v=<git 短哈希>）。
+# JS/CSS 允许浏览器长缓存，但 URL 每次部署都会变，保证用户立刻拿到新版。
+VER="${GITHUB_SHA:-$(git rev-parse --short HEAD 2>/dev/null || date +%s)}"
+VER="${VER:0:7}"
+sed -i -E "s|css/([A-Za-z0-9._-]+\.css)|css/\1?v=${VER}|g; s|js/([A-Za-z0-9._-]+\.js)|js/\1?v=${VER}|g" dist/index.html dist/summary.html
+echo "   资源版本号: ?v=${VER}"
 echo "   dist 体积: $(du -sh dist | cut -f1)"
 
 echo "== 4/4 发布 Pages ($PROJECT) =="

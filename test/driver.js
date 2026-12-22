@@ -76,6 +76,8 @@
       log.push('triggers=' + txt('#plan-triggers', 320));
       log.push('short=' + txt('#short-panel', 460));
       log.push('bot=' + txt('#plan-bot', 320));
+      var vis = function (id) { var e = q(id); return e ? e.style.display || '(default)' : 'missing'; };
+      log.push('scopeVis man=' + vis('#bot-man') + ' auto=' + vis('#bot-auto') + ' kpi=' + txt('#bot-kpi', 200));
     }],
     ['calc', async function () {
       var s = qa('#plan-setups .setup')[1]; if (!s) throw new Error('no setup');
@@ -120,6 +122,11 @@
       var hist = A.Bot.state.history.filter(function (h) { return h.auto; });
       log.push('autoClosed=' + hist.length + ' reason=' + (hist[0] ? hist[0].reason : 'none') + ' autoStat=' + txt('#bot-autostat', 160) + ' log=' + txt('#bot-log', 240));
       if (!hist.length || hist[0].reason !== 'signal') throw new Error('auto close failed');
+      // 分盘：自动盘页签只显示自动持仓/历史，手动盘互不混算
+      click('#bot-scope button[data-v="auto"]'); await wait(250);
+      log.push('scopeAuto pos=' + txt('#bot-pos', 100) + ' histRows=' + qa('#bot-hist .bot-hrow').length + ' kpi=' + txt('#bot-kpi', 200));
+      click('#bot-scope button[data-v="manual"]'); await wait(200);
+      log.push('scopeManual pos=' + txt('#bot-pos', 80) + ' histRows=' + qa('#bot-hist .bot-hrow').length);
       // 冷却逻辑：马上再来一个多头事件，应被冷却拦住（不清仓、只跳过）
       A.Bot.autoTick([{ name: '破位下行', state: 'off' }, { name: '主动买盘主导', state: 'live' }]);
       await wait(200);
