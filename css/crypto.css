@@ -299,7 +299,7 @@
 .bot-row .b-prog em:last-of-type { right: 0; }
 
 .bot-hist { display: flex; flex-direction: column; gap: 4px; }
-.bot-hrow { display: grid; grid-template-columns: 26px 52px 70px minmax(0, 1.3fr) 44px minmax(0, 1fr) 92px; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--w03); font-size: 11.5px; }
+.bot-hrow { display: grid; grid-template-columns: 26px 52px 70px minmax(0, 1.3fr) 64px minmax(0, 1fr) 92px; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--w03); font-size: 11.5px; }
 .bot-hrow .b-side { font-size: 10px; font-weight: 800; padding: 2px 5px; border-radius: 5px; text-align: center; }
 .bot-hrow .b-side.up { background: rgba(34,211,154,0.18); }
 .bot-hrow .b-side.down { background: rgba(255,84,112,0.18); }
@@ -310,6 +310,26 @@
 .bot-hrow .b-pnl { font-weight: 700; text-align: right; white-space: nowrap; }
 .bot-hrow .b-time { font-size: 10px; color: var(--dim); text-align: right; white-space: nowrap; }
 .bot-note { font-size: 10.5px; line-height: 1.5; color: var(--muted); padding: 6px 10px; border-radius: 8px; background: var(--w03); border-left: 3px solid var(--line2); }
+
+/* 自动交易（触发事件驱动） */
+.bot-auto { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 10px; border-radius: 9px; background: var(--w03); border-left: 3px solid var(--blue); }
+.btn.bot-autobtn { color: var(--muted); }
+.btn.bot-autobtn.on { background: rgba(91,140,255,0.18); border-color: rgba(91,140,255,0.55); color: var(--blue); font-weight: 700; }
+.bot-auto label { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.bot-auto input[type=number] { width: 52px; background: var(--w05); border: 1px solid var(--line2); border-radius: 7px; padding: 3px 6px; font-family: var(--mono); font-size: 12px; color: var(--text); text-align: right; }
+.bot-auto input[type=number]:focus { outline: none; border-color: var(--blue); }
+.bot-auto-desc { font-size: 10px; line-height: 1.45; color: var(--dim); min-width: 200px; flex: 1; }
+.bot-autostat { font-size: 11px; color: var(--muted); padding: 0 2px; }
+.bot-autostat b { color: var(--text); }
+.bot-log { display: flex; flex-direction: column; gap: 3px; max-height: 126px; overflow: auto; }
+.bot-log .bl-row { display: flex; align-items: baseline; gap: 8px; font-size: 10.5px; padding: 4px 8px; border-radius: 7px; background: var(--w03); }
+.bot-log .bl-t { color: var(--dim); font-family: var(--mono); white-space: nowrap; flex-shrink: 0; }
+.bot-log .bl-m { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bot-log .bl-m.up { color: var(--green); }
+.bot-log .bl-m.down { color: var(--red); }
+#stage.redup .bot-log .bl-m.up { color: var(--red); }
+#stage.redup .bot-log .bl-m.down { color: var(--green); }
+.bot-log .bl-m.sys { color: var(--dim); }
 
 @media (max-width: 1500px) {
   .short-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }

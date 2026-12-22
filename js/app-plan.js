@@ -449,6 +449,9 @@ var APP = window.APP || {};
       if (!$('#view-plan')) return;
       var S = A.Crypto.S, sig = S.pair + '|' + S.tf + '|' + S.market;
       buildSetups(); buildTriggers(); buildShort();
+      // 触发事件喂给自动交易机器人：信号从未触发变为已触发时自动开仓，
+      // 持仓遇反向信号自动离场（仅模拟盘）
+      if (A.Bot && A.Bot.autoTick) A.Bot.autoTick(triggers);
       renderLevels(); renderSetups(); renderTriggers();
       // 交易对 / 周期 / 市场变了，旧价位必须作废（否则会把 BTC 的价位带进 ETH 的计划）
       var changed = st.sig !== sig; st.sig = sig;

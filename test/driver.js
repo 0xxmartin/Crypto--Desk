@@ -100,6 +100,32 @@
       click('#bot-mode button[data-v="spot"]'); await wait(150);
       A.Bot.reset(); await wait(200);
     }],
+    ['autobot', async function () {
+      // 自动交易：信号事件 → 自动开仓；反向信号 → 自动离场；日志与战绩可见
+      A.go('plan'); await wait(500);
+      if (!A.Bot || !A.Bot.autoTick) throw new Error('no A.Bot.autoTick');
+      A.Bot.reset(); A.Bot.autoToggle(true); await wait(200);
+      // 首轮：只建立监听基线，不动作
+      A.Bot.autoTick([{ name: '突破确认', state: 'off' }]);
+      if (A.Bot.state.positions.length) throw new Error('warm-up should not open');
+      // 第二轮：突破确认 off→live → 自动开多
+      A.Bot.autoTick([{ name: '突破确认', state: 'live' }]);
+      await wait(300);
+      var opened = A.Bot.state.positions.filter(function (p) { return p.auto && p.side === 'long'; }).length;
+      log.push('autoOpen=' + opened + ' posTag=' + txt('#bot-pos', 200));
+      if (!opened) throw new Error('auto open failed');
+      // 第三轮：突破确认消失、破位下行 live → 平掉多单（reason=signal）
+      A.Bot.autoTick([{ name: '突破确认', state: 'off' }, { name: '破位下行', state: 'live' }]);
+      await wait(300);
+      var hist = A.Bot.state.history.filter(function (h) { return h.auto; });
+      log.push('autoClosed=' + hist.length + ' reason=' + (hist[0] ? hist[0].reason : 'none') + ' autoStat=' + txt('#bot-autostat', 160) + ' log=' + txt('#bot-log', 240));
+      if (!hist.length || hist[0].reason !== 'signal') throw new Error('auto close failed');
+      // 冷却逻辑：马上再来一个多头事件，应被冷却拦住（不清仓、只跳过）
+      A.Bot.autoTick([{ name: '破位下行', state: 'off' }, { name: '主动买盘主导', state: 'live' }]);
+      await wait(200);
+      log.push('cooldownLog=' + txt('#bot-log', 200));
+      A.Bot.reset(); A.Bot.autoToggle(false); await wait(150);
+    }],
     ['call', async function () {
       A.go('call'); await wait(400);
       var lines = A.state.lines || [];
