@@ -103,9 +103,19 @@
 
 /* ---------- 交易计划 ---------- */
 #view-plan.active { display: flex; flex-direction: column; gap: 12px; }
-.plan-row { flex: 0 0 32%; min-height: 0; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 12px; }
-.plan-row2 { flex: 0 0 30%; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.plan-row { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 12px; }
+.plan-row2 { flex: 0 0 auto; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .plan-row > .card, .plan-row2 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+/* 框随内容收紧：列表限高内部滚动，不再固定行高裁切 */
+.plan-row .ladder, .plan-row .triggers { flex: none; max-height: 168px; overflow: auto; }
+.plan-row .setups { flex: none; max-height: 214px; overflow: auto; }
+.plan-row2 .short-col.r { max-height: 250px; }
+.plan-row2 .short-col.l { max-height: 300px; overflow: auto; }
+/* 收紧框体留白：条目更密、卡片头更薄 */
+.plan-row > .card > .card-h, .plan-row2 > .card > .card-h, .plan-row3 > .card > .card-h { padding: 7px 12px; }
+.plan-row .lad-row { min-height: 30px; gap: 8px; padding: 0 10px; }
+.plan-row .trig { padding: 5px 10px; gap: 8px; }
+.plan-row3 .trade-plan { overflow: hidden; padding-bottom: 8px; }
 .plan-row .setup-hd, .plan-row .setup { grid-template-columns: minmax(0, 1.55fr) 46px minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.2fr) 64px; }
 .setup .side { font-weight: 800; font-size: 12px; }
 .calc-in { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 2px 0 6px; }
@@ -187,6 +197,12 @@
 /* ===================== 交易计划 · 短期交易参考 ===================== */
 .plan-row3 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .plan-row3 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+/* 机器人盘占满剩余空间：双列内部各自滚动 */
+.plan-row3 .bot-cols { flex: 1; min-height: 0; }
+.plan-row3 .bot-col { min-height: 0; }
+.plan-row3 .bot-col .bot-log { flex: none; max-height: 148px; overflow: auto; }
+.plan-row3 .bot-col .bot-pos, .plan-row3 .bot-col .bot-hist { flex: none; max-height: 230px; overflow: auto; }
+.plan-row3 .bot-note { flex: none; }
 
 #plan-calc > .short { display: flex; flex-direction: column; gap: 9px; }
 .short-verdict { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 9px 12px; border-radius: 10px; background: var(--w03); border-left: 3px solid var(--w15); }
