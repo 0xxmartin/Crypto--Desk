@@ -363,12 +363,28 @@
 
 /* #stage 为固定 1920×1080 后整体缩放，媒体查询按窗口宽度会误触发，故不按窗口宽度重排 */
 
-/* ============ 交易计划页：工作区换成短期交易参考，右侧研究模式换成模拟盘 ============ */
+/* ============ 交易计划页：工作区位置放 A/B/C 方案，右侧研究模式换成模拟盘 ============ */
 .bot-aside { display: none; min-height: 0; }
-#stage.plan-mode .body { grid-template-columns: 420px minmax(0, 1fr) 460px; }
+.plan-abc-card { display: none; }
+#stage.plan-mode .body { grid-template-columns: 318px minmax(0, 1fr) 460px; }
 #stage.plan-mode #ai { display: none; }
 #stage.plan-mode #bot-aside { display: flex; }
 #stage.plan-mode .body > aside.col > .card.tree { display: none; }
+#stage.plan-mode .body > aside.col > .plan-abc-card { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+#stage.plan-mode .body > aside.col > .card.stocks { max-height: 325px; }
+#stage.plan-mode .body > aside.col > .card.feeds-card { max-height: 330px; }
+#stage.plan-mode .body > aside.col > .card.stocks #watch,
+#stage.plan-mode .body > aside.col > .card.feeds-card .feeds { overflow-y: auto; }
+#plan-abc-card .trade-plan { overflow-y: auto; padding: 6px 8px; gap: 5px; }
+#plan-abc-card .setup-hd { display: none; }
+#plan-abc-card .setup { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 6px; padding: 6px 9px; font-size: 10.5px; }
+#plan-abc-card .setup .sn { grid-column: 1; grid-row: 1; }
+#plan-abc-card .setup .sn b { font-size: 11.5px; }
+#plan-abc-card .setup .side { grid-column: 2; grid-row: 1; justify-self: start; }
+#plan-abc-card .setup .rr { grid-column: 3; grid-row: 1; text-align: right; }
+#plan-abc-card .setup span:nth-child(3) { grid-column: 1; grid-row: 2; }
+#plan-abc-card .setup span:nth-child(4) { grid-column: 2 / -1; grid-row: 2; text-align: right; }
+#plan-abc-card .setup span:nth-child(5) { grid-column: 1 / -1; grid-row: 3; font-size: 10px; }
 #bot-aside .plan-row3 { flex: 1; min-height: 0; }
 #bot-aside .plan-row3 > .card { min-height: 0; }
 /* 手动交易在上、机器人交易在下，整列滚动 */
@@ -390,22 +406,15 @@
 #bot-aside .bot-hrow .b-px { order: 5; width: 100%; font-size: 10.5px; color: var(--muted); }
 #bot-aside .bot-hrow .b-time { order: 6; width: 100%; font-size: 9.5px; }
 #bot-aside .bot-note { font-size: 10px; }
-/* 左侧栏「工作区」位置：短期交易参考，单列铺满并内部滚动 */
-#stage.plan-mode .body > aside.col > #plan-row2 { flex: 1 1 auto; min-height: 0; display: block; }
-#stage.plan-mode .body > aside.col > #plan-row2 > .card { height: 100%; }
-#stage.plan-mode .body > aside.col > #plan-row2 .trade-plan { overflow-y: auto; }
-#stage.plan-mode .body > aside.col > #plan-row2 .short-cols { grid-template-columns: 1fr; }
-#stage.plan-mode .body > aside.col > #plan-row2 .short-col.l,
-#stage.plan-mode .body > aside.col > #plan-row2 .short-col.r { max-height: none; }
-#stage.plan-mode .body > aside.col > #plan-row2 .setups { max-height: none; }
-#stage.plan-mode .body > aside.col > #plan-row2 .setup-hd,
-#stage.plan-mode .body > aside.col > #plan-row2 .setup { grid-template-columns: minmax(0, 1.4fr) 36px minmax(0, 1fr) minmax(0, 1fr) 58px; }
-#stage.plan-mode .body > aside.col > #plan-row2 .setup-hd span:nth-child(5),
-#stage.plan-mode .body > aside.col > #plan-row2 .setup span:nth-child(5) { display: none; }
-#stage.plan-mode .body > aside.col > #plan-row2 .short-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#stage.plan-mode .body > aside.col > #plan-row2 .sf-row { grid-template-columns: 70px 62px 52px minmax(0, 1fr); }
-#stage.plan-mode .body > aside.col > #plan-row2 .sf-w { display: none; }
-/* 中间主区：关键价位 / 触发信号铺满整高 */
-#stage.plan-mode .plan-row { flex: 1 1 auto; min-height: 0; }
+/* 中间主区：关键价位 / 触发信号占上部，短期交易参考（事实建议+因子）占下部铺满 */
+#stage.plan-mode .plan-row { flex: 0 0 38%; min-height: 0; }
 #stage.plan-mode .plan-row .ladder, #stage.plan-mode .plan-row .triggers { flex: 1; max-height: none; overflow: auto; }
-#stage.plan-mode .plan-row .lad-row, #stage.plan-mode .plan-row .trig { min-height: 44px; }
+#stage.plan-mode .plan-row .lad-row, #stage.plan-mode .plan-row .trig { min-height: 40px; }
+#stage.plan-mode .plan-row2 { flex: 1 1 auto; min-height: 0; }
+#stage.plan-mode .plan-row2 > .card { flex: 1; min-height: 0; }
+#stage.plan-mode .plan-row2 .trade-plan { flex: 1; min-height: 0; overflow-y: auto; }
+#stage.plan-mode #short-panel { flex: 1; display: flex; }
+#stage.plan-mode #short-panel .short-cols { flex: 1; min-height: 0; align-items: stretch; }
+#stage.plan-mode #short-panel .short-col.r { display: flex; flex-direction: column; }
+#stage.plan-mode #short-panel .short-factors { flex: 1; display: flex; flex-direction: column; }
+#stage.plan-mode #short-panel .sf-row { flex: 1 1 auto; }
