@@ -363,10 +363,12 @@
 
 /* #stage 为固定 1920×1080 后整体缩放，媒体查询按窗口宽度会误触发，故不按窗口宽度重排 */
 
-/* ============ 交易计划页：右侧模拟盘替换研究模式 ============ */
+/* ============ 交易计划页：占满整页（隐藏左侧栏 + 右侧模拟盘替换研究模式） ============ */
 .bot-aside { display: none; min-height: 0; }
+#stage.plan-mode .body { grid-template-columns: minmax(0, 1fr) 460px; }
+#stage.plan-mode .body > aside.col { display: none; }
 #stage.plan-mode #ai { display: none; }
-#stage.plan-mode .bot-aside { display: flex; }
+#stage.plan-mode #bot-aside { display: flex; }
 #bot-aside .plan-row3 { flex: 1; min-height: 0; }
 #bot-aside .plan-row3 > .card { min-height: 0; }
 /* 手动交易在上、机器人交易在下，整列滚动 */
@@ -378,7 +380,7 @@
 #bot-aside .bot-head { flex-wrap: wrap; }
 #bot-aside .bot-auto-desc { min-width: 0; flex-basis: 100%; }
 #bot-aside .bot-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* 396px 窄栏内的持仓 / 历史行重排 */
+/* 窄栏内的持仓 / 历史行重排 */
 #bot-aside .bot-row { grid-template-columns: 1fr 1fr; gap: 5px 8px; }
 #bot-aside .bot-row .b-main, #bot-aside .bot-row .b-prog, #bot-aside .bot-row .b-close { grid-column: 1 / -1; }
 #bot-aside .bot-row .b-close { justify-self: end; }
@@ -388,7 +390,20 @@
 #bot-aside .bot-hrow .b-px { order: 5; width: 100%; font-size: 10.5px; color: var(--muted); }
 #bot-aside .bot-hrow .b-time { order: 6; width: 100%; font-size: 9.5px; }
 #bot-aside .bot-note { font-size: 10px; }
-/* 主区腾出机器人卡片后，参考区可更舒展 */
-#stage.plan-mode .plan-row2 .setups { max-height: 230px; }
-#stage.plan-mode .plan-row2 .short-col.l { max-height: 280px; }
-#stage.plan-mode .plan-row2 .short-col.r { max-height: 280px; }
+/* 主区铺满高度：第一行 34%，第二行撑满剩余；内容区内部滚动，不留白 */
+#stage.plan-mode #view-plan { gap: 12px; }
+#stage.plan-mode .plan-row { flex: 0 0 36%; min-height: 0; }
+#stage.plan-mode .plan-row .ladder, #stage.plan-mode .plan-row .triggers { flex: 1; max-height: none; overflow: auto; }
+#stage.plan-mode .plan-row2 { flex: 1 1 auto; min-height: 0; }
+#stage.plan-mode .plan-row2 > .card { flex: 1; min-height: 0; }
+#stage.plan-mode .plan-row2 .trade-plan { flex: 1; min-height: 0; overflow-y: auto; gap: 10px; }
+#stage.plan-mode .plan-row2 .setups { flex: none; max-height: none; }
+#stage.plan-mode .plan-row2 .short-col.l, #stage.plan-mode .plan-row2 .short-col.r { max-height: none; }
+#stage.plan-mode #short-panel { flex: 1; display: flex; }
+#stage.plan-mode #short-panel .short-cols { flex: 1; min-height: 0; align-items: stretch; }
+#stage.plan-mode #short-panel .short-col.l { justify-content: space-between; }
+#stage.plan-mode #short-panel .short-col.r { display: flex; flex-direction: column; overflow: visible; }
+#stage.plan-mode #short-panel .short-factors { flex: 1; display: flex; flex-direction: column; }
+#stage.plan-mode #short-panel .sf-row { flex: 1 1 auto; }
+#stage.plan-mode .setup { padding: 11px 12px; }
+#stage.plan-mode .lad-row, #stage.plan-mode .trig { min-height: 38px; }
