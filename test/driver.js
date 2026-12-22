@@ -77,6 +77,7 @@
       log.push('short=' + txt('#short-panel', 460));
       log.push('bot=' + txt('#plan-bot', 320));
       log.push('layout rowCards=' + qa('#view-plan .plan-row > .card').length + ' shortCols=' + qa('#short-panel .short-col').length + ' botCols=' + qa('#plan-bot .bot-col').length);
+      log.push('aside planMode=' + q('#stage').className + ' botHost=' + (q('#plan-row3').parentNode ? q('#plan-row3').parentNode.id : 'none') + ' aiDisp=' + (q('#ai') ? getComputedStyle(q('#ai')).display : 'none') + ' asideDisp=' + (q('#bot-aside') ? getComputedStyle(q('#bot-aside')).display : 'none'));
     }],
     ['calc', async function () {
       var s = qa('#plan-setups .setup')[1]; if (!s) throw new Error('no setup');

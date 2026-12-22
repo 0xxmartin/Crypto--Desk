@@ -206,7 +206,7 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
               </div>
             </div>
           </div>
-          <div class="plan-row3">
+          <div class="plan-row3" id="plan-row3">
             <div class="card">
               <div class="card-h"><span class="t">虚拟交易机器人 · 模拟盘</span><span class="s" id="bot-pair">—</span></div>
               <div class="trade-plan"><div class="bot" id="plan-bot"></div></div>
@@ -361,7 +361,7 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
         </section>
       </main>
 
-      <!-- HY4 面板 -->
+      <!-- HY4 面板（交易计划页由模拟盘替换） -->
       <aside class="card ai" id="ai">
         <div class="ai-h">
           <div class="orb"></div>
@@ -371,6 +371,9 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
         <div class="ai-flow" id="ai-flow"></div>
         <div class="ai-body" id="ai-body"></div>
       </aside>
+
+      <!-- 交易计划页：右侧栏改用模拟盘（手动交易 / 机器人交易上下分布） -->
+      <aside class="col bot-aside" id="bot-aside"></aside>
     </div>
     <footer class="statusbar">
       <span class="sb-l"><i class="live"></i>数据由 Cloudflare 云端聚合公开行情接口并每日自动更新，仅供研究，不构成投资建议 · Not investment advice.</span>
