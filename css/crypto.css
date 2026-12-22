@@ -108,9 +108,9 @@
 .plan-row > .card, .plan-row2 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 /* 框随内容收紧：列表限高内部滚动，不再固定行高裁切 */
 .plan-row .ladder, .plan-row .triggers { flex: none; max-height: 168px; overflow: auto; }
-.plan-row2 .setups { flex: none; max-height: 220px; overflow: auto; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+.plan-row2 .setups { flex: none; max-height: 186px; overflow: auto; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 .plan-row2 .short-col.r { max-height: 250px; }
-.plan-row2 .short-col.l { max-height: 300px; overflow: auto; }
+.plan-row2 .short-col.l { max-height: 250px; overflow: auto; }
 /* 收紧框体留白：条目更密、卡片头更薄 */
 .plan-row > .card > .card-h, .plan-row2 > .card > .card-h, .plan-row3 > .card > .card-h { padding: 7px 12px; }
 .plan-row .lad-row { min-height: 30px; gap: 8px; padding: 0 10px; }
@@ -361,11 +361,4 @@
 #stage.redup .bot-log .bl-m.down { color: var(--green); }
 .bot-log .bl-m.sys { color: var(--dim); }
 
-@media (max-width: 1500px) {
-  .short-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .short-cols, .bot-cols { grid-template-columns: 1fr; }
-  .bot-row { grid-template-columns: 120px repeat(3, minmax(0, 1fr)) auto; }
-  .bot-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .plan-row { grid-template-columns: 1fr 1fr; }
-  .plan-row > .card:last-child { grid-column: 1 / -1; }
-}
+/* #stage 为固定 1920×1080 后整体缩放，媒体查询按窗口宽度会误触发，故不按窗口宽度重排 */
