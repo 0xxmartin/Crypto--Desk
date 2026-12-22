@@ -103,10 +103,10 @@
 
 /* ---------- 交易计划 ---------- */
 #view-plan.active { display: flex; flex-direction: column; gap: 12px; }
-.plan-row { flex: 0 0 33%; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
-.plan-row2 { flex: 1 1 38%; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
+.plan-row { flex: 0 0 32%; min-height: 0; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 12px; }
+.plan-row2 { flex: 0 0 30%; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .plan-row > .card, .plan-row2 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.plan-row2 .setup-hd, .plan-row2 .setup { grid-template-columns: minmax(0, 1.55fr) 46px minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.2fr) 64px; }
+.plan-row .setup-hd, .plan-row .setup { grid-template-columns: minmax(0, 1.55fr) 46px minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.2fr) 64px; }
 .setup .side { font-weight: 800; font-size: 12px; }
 .calc-in { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 2px 0 6px; }
 .calc-in label { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
@@ -185,7 +185,7 @@
 }
 
 /* ===================== 交易计划 · 短期交易参考 ===================== */
-.plan-row3 { flex: 0 0 29%; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.plan-row3 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .plan-row3 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 
 #plan-calc > .short { display: flex; flex-direction: column; gap: 9px; }
@@ -243,8 +243,19 @@
 .short-advice .sa-act { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
 .short-advice .sa-act span { font-size: 10px; color: var(--muted); }
 
+/* 短期交易参考：左右两栏（左=建议/偏向/价位，右=因子明细/说明） */
+.short-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; align-items: start; }
+.short-col { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.short-col.r { overflow: auto; }
+
 /* ===================== 虚拟交易机器人 ===================== */
 .bot { display: flex; flex-direction: column; gap: 9px; }
+/* 左手动 / 右自动 两列布局 */
+.bot-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-height: 0; }
+.bot-col { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.bot-col-h { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 8px; background: var(--w03); border-left: 3px solid var(--blue); }
+.bot-col-h span { font-size: 10px; font-weight: 400; color: var(--muted); }
+.bot-col-auto .bot-col-h { border-left-color: var(--cyan); }
 .bot-scope { display: flex; align-items: center; gap: 12px; }
 .bot-scope-note { font-size: 10.5px; color: var(--dim); }
 .bot-scope .bot-pair { margin-left: auto; }
@@ -336,6 +347,9 @@
 
 @media (max-width: 1500px) {
   .short-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .short-cols, .bot-cols { grid-template-columns: 1fr; }
   .bot-row { grid-template-columns: 120px repeat(3, minmax(0, 1fr)) auto; }
   .bot-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-row { grid-template-columns: 1fr 1fr; }
+  .plan-row > .card:last-child { grid-column: 1 / -1; }
 }

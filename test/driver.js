@@ -76,8 +76,7 @@
       log.push('triggers=' + txt('#plan-triggers', 320));
       log.push('short=' + txt('#short-panel', 460));
       log.push('bot=' + txt('#plan-bot', 320));
-      var vis = function (id) { var e = q(id); return e ? e.style.display || '(default)' : 'missing'; };
-      log.push('scopeVis man=' + vis('#bot-man') + ' auto=' + vis('#bot-auto') + ' kpi=' + txt('#bot-kpi', 200));
+      log.push('layout rowCards=' + qa('#view-plan .plan-row > .card').length + ' shortCols=' + qa('#short-panel .short-col').length + ' botCols=' + qa('#plan-bot .bot-col').length);
     }],
     ['calc', async function () {
       var s = qa('#plan-setups .setup')[1]; if (!s) throw new Error('no setup');
@@ -120,13 +119,12 @@
       A.Bot.autoTick([{ name: '突破确认', state: 'off' }, { name: '破位下行', state: 'live' }]);
       await wait(300);
       var hist = A.Bot.state.history.filter(function (h) { return h.auto; });
-      log.push('autoClosed=' + hist.length + ' reason=' + (hist[0] ? hist[0].reason : 'none') + ' autoStat=' + txt('#bot-autostat', 160) + ' log=' + txt('#bot-log', 240));
+      log.push('autoClosed=' + hist.length + ' reason=' + (hist[0] ? hist[0].reason : 'none') + ' log=' + txt('#bot-log', 240));
       if (!hist.length || hist[0].reason !== 'signal') throw new Error('auto close failed');
-      // 分盘：自动盘页签只显示自动持仓/历史，手动盘互不混算
-      click('#bot-scope button[data-v="auto"]'); await wait(250);
-      log.push('scopeAuto pos=' + txt('#bot-pos', 100) + ' histRows=' + qa('#bot-hist .bot-hrow').length + ' kpi=' + txt('#bot-kpi', 200));
-      click('#bot-scope button[data-v="manual"]'); await wait(200);
-      log.push('scopeManual pos=' + txt('#bot-pos', 80) + ' histRows=' + qa('#bot-hist .bot-hrow').length);
+      // 分账：左列手动、右列机器人，各自 KPI 与历史互不混算
+      log.push('colAuto kpi=' + txt('#bot-kpi-auto', 200) + ' histRows=' + qa('#bot-hist-auto .bot-hrow').length);
+      log.push('colMan kpi=' + txt('#bot-kpi', 200) + ' histRows=' + qa('#bot-hist .bot-hrow').length);
+      if (!qa('#bot-hist-auto .bot-hrow').length) throw new Error('auto column history missing');
       // 冷却逻辑：马上再来一个多头事件，应被冷却拦住（不清仓、只跳过）
       A.Bot.autoTick([{ name: '破位下行', state: 'off' }, { name: '主动买盘主导', state: 'live' }]);
       await wait(200);

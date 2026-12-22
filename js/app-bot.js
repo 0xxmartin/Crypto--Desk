@@ -26,8 +26,7 @@ var APP = window.APP || {};
     lev: 10,               // 永续杠杆
     autoSLTP: true,        // 开仓即带止损止盈
     auto: { on: false, cooldownMin: 10, log: [] },  // 自动交易：开关 / 两次自动开仓最小间隔 / 事件日志
-    scope: 'manual',       // 面板当前页签：manual 手动盘 | auto 自动盘（两盘完全分开统计）
-    positions: [],         // 当前持仓
+    positions: [],         // 当前持仓（左列=手动，右列=自动，按 p.auto 分账）
     history: [],           // 已平仓记录
     seq: 1
   };
@@ -38,12 +37,11 @@ var APP = window.APP || {};
       var raw = localStorage.getItem(KEY); if (!raw) return;
       var o = JSON.parse(raw);
       if (!o || typeof o !== 'object') return;
-      ['mode', 'amount', 'lev', 'autoSLTP', 'auto', 'scope', 'positions', 'history', 'seq'].forEach(function (k) { if (o[k] !== undefined) st[k] = o[k]; });
+      ['mode', 'amount', 'lev', 'autoSLTP', 'auto', 'positions', 'history', 'seq'].forEach(function (k) { if (o[k] !== undefined) st[k] = o[k]; });
       if (!Array.isArray(st.positions)) st.positions = [];
       if (!Array.isArray(st.history)) st.history = [];
       if (!st.auto || typeof st.auto !== 'object') st.auto = { on: false, cooldownMin: 10, log: [] };
       if (!Array.isArray(st.auto.log)) st.auto.log = [];
-      if (st.scope !== 'auto') st.scope = 'manual';
     } catch (e) { /* 解析失败就用默认值 */ }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 隐私模式等写入失败时忽略 */ } }
@@ -283,14 +281,10 @@ var APP = window.APP || {};
   function renderShell() {
     var el = $('#plan-bot'); if (!el) return;
     el.innerHTML =
-      // 页签：手动盘 / 自动盘 完全分开（持仓、历史、战绩互不混算）
-      '<div class="bot-scope">' +
-      '<div class="seg" id="bot-scope"><button data-v="manual">手动盘</button><button data-v="auto">自动盘</button></div>' +
-      '<span class="bot-scope-note" id="bot-scope-note"></span>' +
-      '<span class="bot-pair" id="bot-pair"></span>' +
-      '</div>' +
-      // —— 手动盘区 ——
-      '<div id="bot-man">' +
+      '<div class="bot-cols">' +
+      // —— 左列：手动交易 ——
+      '<div class="bot-col" id="bot-man">' +
+      '<div class="bot-col-h">手动交易<span>自己点击开平仓 · 独立统计</span></div>' +
       '<div class="bot-head">' +
       '<div class="seg" id="bot-mode"><button data-v="spot">现货</button><button data-v="perp">永续</button></div>' +
       '<label>单笔投入 <span>$</span><input id="bot-amt" type="number" min="10" step="100" value="' + st.amount + '"></label>' +
@@ -303,32 +297,38 @@ var APP = window.APP || {};
       '<button class="btn sm" id="bot-closeall">全部平仓</button>' +
       '<button class="btn sm" id="bot-reset">重置手动盘</button>' +
       '</div>' +
+      '<div class="bot-kpi" id="bot-kpi"></div>' +
+      '<div class="bot-sec"><span class="bot-t">手动持仓</span><span class="bot-n" id="bot-posn"></span></div>' +
+      '<div class="bot-pos" id="bot-pos"></div>' +
+      '<div class="bot-sec"><span class="bot-t">平仓记录</span><span class="bot-n" id="bot-histn"></span></div>' +
+      '<div class="bot-hist" id="bot-hist"></div>' +
       '</div>' +
-      // —— 自动盘区 ——
-      '<div id="bot-auto">' +
+      // —— 右列：机器人交易（触发信号自动） ——
+      '<div class="bot-col bot-col-auto" id="bot-auto">' +
+      '<div class="bot-col-h">机器人交易<span>触发信号自动开平仓 · 独立统计</span></div>' +
       '<div class="bot-auto">' +
       '<button class="btn sm bot-autobtn" id="bot-auto-sw">自动交易</button>' +
       '<label>冷却 <input id="bot-auto-cd" type="number" min="0" step="5" value="' + (st.auto.cooldownMin === undefined ? 10 : st.auto.cooldownMin) + '"><span>分</span></label>' +
-      '<span class="bot-auto-desc">触发信号驱动：超卖反弹 / 突破确认 / 主动买盘 → 自动买入；破位下行 / 多头拥挤 → 自动卖出；持仓遇反向信号自动离场。仅模拟盘。</span>' +
+      '<span class="bot-auto-desc">超卖反弹 / 突破确认 / 主动买盘 → 自动买入；破位下行 / 多头拥挤 → 自动卖出；持仓遇反向信号自动离场。仅模拟盘。</span>' +
       '</div>' +
       '<div class="bot-act">' +
       '<button class="btn sm" id="bot-closeall-auto">全部平仓（自动盘）</button>' +
       '<button class="btn sm" id="bot-reset-auto">重置自动盘</button>' +
       '</div>' +
+      '<div class="bot-kpi" id="bot-kpi-auto"></div>' +
       '<div class="bot-autostat" id="bot-autostat"></div>' +
       '<div class="bot-sec"><span class="bot-t">自动交易日志</span><span class="bot-n">最近 30 条 · 触发事件与自动开平仓</span></div>' +
       '<div class="bot-log" id="bot-log"></div>' +
+      '<div class="bot-sec"><span class="bot-t">自动持仓</span><span class="bot-n" id="bot-posn-auto"></span></div>' +
+      '<div class="bot-pos" id="bot-pos-auto"></div>' +
+      '<div class="bot-sec"><span class="bot-t">平仓记录</span><span class="bot-n" id="bot-histn-auto"></span></div>' +
+      '<div class="bot-hist" id="bot-hist-auto"></div>' +
       '</div>' +
-      '<div class="bot-kpi" id="bot-kpi"></div>' +
-      '<div class="bot-sec"><span class="bot-t" id="bot-post">当前持仓</span><span class="bot-n" id="bot-posn"></span></div>' +
-      '<div class="bot-pos" id="bot-pos"></div>' +
-      '<div class="bot-sec"><span class="bot-t" id="bot-histt">平仓记录</span><span class="bot-n" id="bot-histn"></span></div>' +
-      '<div class="bot-hist" id="bot-hist"></div>' +
-      '<div class="bot-note">模拟盘：按实时价成交，不涉及真实资金。手动盘与自动盘分账统计、互不混算。' +
+      '</div>' +
+      '<div class="bot-note">模拟盘：按实时价成交，不涉及真实资金。左侧手动交易与右侧机器人交易分账统计、互不混算。' +
       '现货口径无杠杆、无资金费；永续口径含杠杆、保证金、强平价与资金费（按当前费率估算，会变动）。' +
       '手续费按单边 ' + (TAKER * 100).toFixed(3) + '% 估算。本页不构成投资建议。</div>';
 
-    $$('#bot-scope button').forEach(function (b) { b.addEventListener('click', function () { st.scope = b.dataset.v; save(); render(); }); });
     $$('#bot-mode button').forEach(function (b) { b.addEventListener('click', function () { st.mode = b.dataset.v; save(); syncControls(); render(); }); });
     $('#bot-amt').addEventListener('input', function () { var v = parseFloat(this.value); if (isFinite(v) && v > 0) { st.amount = v; save(); } });
     $('#bot-lev').addEventListener('input', function () { var v = parseFloat(this.value); if (isFinite(v) && v >= 1) { st.lev = Math.min(125, v); save(); } });
@@ -344,7 +344,6 @@ var APP = window.APP || {};
     syncControls();
   }
   function syncControls() {
-    $$('#bot-scope button').forEach(function (x) { x.classList.toggle('active', x.dataset.v === st.scope); });
     $$('#bot-mode button').forEach(function (x) { x.classList.toggle('active', x.dataset.v === st.mode); });
     var lw = $('#bot-lev-wrap'); if (lw) lw.style.display = st.mode === 'perp' ? '' : 'none';
   }
@@ -354,37 +353,31 @@ var APP = window.APP || {};
     if (!$('#bot-kpi')) renderShell();
     var s = S(), now = Date.now(), stat = stats();
     var px = priceOf(s.pair);
-    var isAuto = st.scope === 'auto';
-    // 页签可见性
-    var manEl = $('#bot-man'), autoEl = $('#bot-auto');
-    if (manEl) manEl.style.display = isAuto ? 'none' : '';
-    if (autoEl) autoEl.style.display = isAuto ? '' : 'none';
     syncControls();
-    var note = $('#bot-scope-note');
-    if (note) note.textContent = isAuto ? '触发信号自动开平仓 · 独立统计' : '手动点击买入 / 卖出 · 独立统计';
-    var pt = $('#bot-post'); if (pt) pt.textContent = isAuto ? '当前持仓 · 自动盘' : '当前持仓 · 手动盘';
-    var ht = $('#bot-histt'); if (ht) ht.textContent = isAuto ? '平仓记录 · 自动盘' : '平仓记录 · 手动盘';
     var bp = $('#bot-pair');
     if (bp) bp.innerHTML = s.pair + '/USDT · 现价 <b class="mono">' + (px ? fp(px) : '—') + '</b>' + (s.qAt ? ' · ' + s.qAt : '');
 
-    // KPI：只算当前页签这一盘
-    var k = isAuto ? stat.auto : stat.man;
-    var total = k.openPnl + k.realized;
-    function kpi(l, v, c, sub) { return '<div><span class="l">' + l + '</span><b class="mono ' + (c || '') + '">' + v + '</b>' + (sub ? '<span class="s">' + sub + '</span>' : '') + '</div>'; }
-    $('#bot-kpi').innerHTML =
-      kpi(isAuto ? '自动盘浮动' : '手动盘浮动', (k.openCnt ? (k.openPnl >= 0 ? '+' : '−') + fUSD(Math.abs(k.openPnl)) : '—'), k.openCnt ? cls(k.openPnl) : '', k.openCnt + ' 笔持仓') +
-      kpi(isAuto ? '自动盘已实现' : '手动盘已实现', (k.cnt ? (k.realized >= 0 ? '+' : '−') + fUSD(Math.abs(k.realized)) : '—'), k.cnt ? cls(k.realized) : '', k.cnt + ' 笔已平') +
-      kpi(isAuto ? '自动盘胜率' : '手动盘胜率', k.winRate === null ? '—' : k.winRate.toFixed(0) + '%', k.winRate === null ? '' : (k.winRate >= 50 ? 'up' : 'down'), k.cnt ? k.wins + ' 胜 / ' + (k.cnt - k.wins) + ' 负' : '') +
-      kpi(isAuto ? '自动盘合计' : '手动盘合计', (k.cnt + k.openCnt ? (total >= 0 ? '+' : '−') + fUSD(Math.abs(total)) : '—'), k.cnt + k.openCnt ? cls(total) : '', '浮动 + 已实现');
+    var manPos = st.positions.filter(function (p) { return !p.auto; });
+    var manHist = st.history.filter(function (h) { return !h.auto; });
+    var autoPos = st.positions.filter(function (p) { return !!p.auto; });
+    var autoHist = st.history.filter(function (h) { return !!h.auto; });
 
-    // 自动交易：开关态 + 自动盘战绩 + 事件日志
+    // —— 左列：手动盘 ——
+    renderKpi($('#bot-kpi'), stat.man);
+    $('#bot-posn').textContent = manPos.length ? manPos.length + ' 笔' : '';
+    $('#bot-histn').textContent = manHist.length ? manHist.length + ' 笔' : '';
+    renderPos($('#bot-pos'), manPos, '暂无手动持仓 · 点「买入」或「卖出」按实时价开仓', now);
+    renderHist($('#bot-hist'), manHist, '手动盘暂无平仓记录');
+
+    // —— 右列：机器人盘 ——
     var asw = $('#bot-auto-sw');
     if (asw) { asw.classList.toggle('on', st.auto.on); asw.textContent = st.auto.on ? '■ 自动交易：开' : '▶ 自动交易：关'; }
+    renderKpi($('#bot-kpi-auto'), stat.auto);
     var ast = $('#bot-autostat');
     if (ast) {
       ast.innerHTML = stat.auto.cnt
-        ? '自动盘战绩：<b class="mono ' + cls(stat.auto.realized) + '">' + (stat.auto.realized >= 0 ? '+' : '−') + fUSD(Math.abs(stat.auto.realized)) + '</b> · ' + stat.auto.cnt + ' 笔已平 · 胜率 <b class="mono">' + stat.auto.winRate.toFixed(0) + '%</b>（' + stat.auto.wins + ' 胜 / ' + (stat.auto.cnt - stat.auto.wins) + ' 负）· 不含手动交易'
-        : '自动盘尚无平仓记录 · 开启后由触发信号自动开平仓，用于检验机器人水平';
+        ? '机器人战绩：<b class="mono ' + cls(stat.auto.realized) + '">' + (stat.auto.realized >= 0 ? '+' : '−') + fUSD(Math.abs(stat.auto.realized)) + '</b> · ' + stat.auto.cnt + ' 笔已平 · 胜率 <b class="mono">' + stat.auto.winRate.toFixed(0) + '%</b>（' + stat.auto.wins + ' 胜 / ' + (stat.auto.cnt - stat.auto.wins) + ' 负）· 不含手动交易'
+        : '机器人尚无平仓记录 · 开启自动交易后由触发信号开平仓，用于检验机器人水平';
     }
     var lg = $('#bot-log');
     if (lg) {
@@ -392,64 +385,74 @@ var APP = window.APP || {};
         ? st.auto.log.map(function (e) { return '<div class="bl-row"><span class="bl-t">' + hmsOf(e.t) + '</span><span class="bl-m ' + (e.c || '') + '">' + CH.esc(e.m) + '</span></div>'; }).join('')
         : '<div class="bl-row"><span class="bl-t">--:--:--</span><span class="bl-m">暂无事件 · 信号触发与自动开平仓都会记录在这里</span></div>';
     }
+    $('#bot-posn-auto').textContent = autoPos.length ? autoPos.length + ' 笔' : '';
+    $('#bot-histn-auto').textContent = autoHist.length ? autoHist.length + ' 笔' : '';
+    renderPos($('#bot-pos-auto'), autoPos, '暂无自动持仓 · 开启自动交易后由触发信号自动开仓', now);
+    renderHist($('#bot-hist-auto'), autoHist, '机器人盘暂无平仓记录');
+  }
 
-    // 持仓（只显示当前盘）
-    var myPos = st.positions.filter(function (p) { return isAuto ? !!p.auto : !p.auto; });
-    $('#bot-posn').textContent = myPos.length ? myPos.length + ' 笔' : '';
-    if (!myPos.length) {
-      $('#bot-pos').innerHTML = '<div class="bot-empty">' + (isAuto ? '暂无自动持仓 · 开启自动交易后由触发信号自动开仓' : '暂无手动持仓 · 点「买入」或「卖出」让机器人按实时价开仓') + '</div>';
-    } else {
-      $('#bot-pos').innerHTML = myPos.map(function (p) {
-        var cur = priceOf(p.pair), u = unrealized(p, cur), n = netPnl(p, cur, now);
-        var roi = p.margin && n !== null ? n / p.margin * 100 : null;
-        var sideTxt = p.side === 'long' ? '多' : '空';
-        var perp = p.mode === 'perp';
-        var liqTxt = '—';
-        if (perp) { var liq = p.side === 'long' ? p.entry * (1 - 1 / p.lev + MMR) : p.entry * (1 + 1 / p.lev - MMR); liqTxt = fp(liq); }
-        // 止损止盈进度（现价在 stop→target 之间的位置）
-        var prog = null;
-        if (cur && p.stop !== null && p.target !== null && p.target !== p.stop) {
-          prog = Math.max(0, Math.min(100, (cur - p.stop) / (p.target - p.stop) * 100));
-          if (p.side === 'short') prog = 100 - prog;
-        }
-        return '<div class="bot-row ' + p.side + '" data-id="' + p.id + '">' +
-          '<div class="b-main"><span class="b-side ' + (p.side === 'long' ? 'up' : 'down') + '">' + sideTxt + '</span>' +
-          '<b>' + p.pair + '</b><i>' + (perp ? '永续 ' + p.lev + '×' : '现货') + (p.auto ? ' · 自动「' + (p.sig || '') + '」' : '') + '</i></div>' +
-          '<div class="b-cell"><span class="l">入场 → 现价</span><b class="mono">' + fp(p.entry) + ' → ' + (cur ? fp(cur) : '—') + '</b></div>' +
-          '<div class="b-cell"><span class="l">数量 / 名义</span><b class="mono">' + p.qty.toFixed(p.qty >= 1 ? 4 : 6) + ' · ' + fUSD(p.notional) + '</b></div>' +
-          '<div class="b-cell"><span class="l">止损 / 止盈' + (perp ? ' / 强平' : '') + '</span><b class="mono">' + (p.stop === null ? '未设' : fp(p.stop)) + ' / ' + (p.target === null ? '未设' : fp(p.target)) + (perp ? ' / ' + liqTxt : '') + '</b></div>' +
-          '<div class="b-cell"><span class="l">浮动盈亏</span><b class="mono ' + (n === null ? '' : cls(n)) + '">' + (n === null ? '—' : (n >= 0 ? '+' : '−') + fUSD(Math.abs(n))) + (roi === null ? '' : ' · ' + pct(roi, 1)) + '</b></div>' +
-          '<div class="b-cell"><span class="l">持仓时长</span><b class="mono">' + holdStr(now - p.openAt) + '</b></div>' +
-          (prog === null ? '' : '<div class="b-prog"><span style="width:' + prog.toFixed(1) + '%"></span><em class="mono">止损</em><em class="mono">止盈</em></div>') +
-          '<button class="btn sm b-close" data-close="' + p.id + '">平仓</button>' +
-          '</div>';
-      }).join('');
-      $$('#bot-pos .b-close').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var p = st.positions.filter(function (x) { return x.id === b.dataset.close; })[0];
-          if (p) { close(p, 'manual'); render(); }
-        });
+  /* ---------- 分盘渲染子块 ---------- */
+  function renderKpi(el, k) {
+    if (!el) return;
+    var total = k.openPnl + k.realized;
+    function kpi(l, v, c, sub) { return '<div><span class="l">' + l + '</span><b class="mono ' + (c || '') + '">' + v + '</b>' + (sub ? '<span class="s">' + sub + '</span>' : '') + '</div>'; }
+    el.innerHTML =
+      kpi('浮动盈亏', (k.openCnt ? (k.openPnl >= 0 ? '+' : '−') + fUSD(Math.abs(k.openPnl)) : '—'), k.openCnt ? cls(k.openPnl) : '', k.openCnt + ' 笔持仓') +
+      kpi('已实现盈亏', (k.cnt ? (k.realized >= 0 ? '+' : '−') + fUSD(Math.abs(k.realized)) : '—'), k.cnt ? cls(k.realized) : '', k.cnt + ' 笔已平') +
+      kpi('胜率', k.winRate === null ? '—' : k.winRate.toFixed(0) + '%', k.winRate === null ? '' : (k.winRate >= 50 ? 'up' : 'down'), k.cnt ? k.wins + ' 胜 / ' + (k.cnt - k.wins) + ' 负' : '') +
+      kpi('合计', (k.cnt + k.openCnt ? (total >= 0 ? '+' : '−') + fUSD(Math.abs(total)) : '—'), k.cnt + k.openCnt ? cls(total) : '', '浮动 + 已实现');
+  }
+
+  function renderPos(el, list, emptyTxt, now) {
+    if (!el) return;
+    if (!list.length) { el.innerHTML = '<div class="bot-empty">' + emptyTxt + '</div>'; return; }
+    el.innerHTML = list.map(function (p) {
+      var cur = priceOf(p.pair), n = netPnl(p, cur, now);
+      var roi = p.margin && n !== null ? n / p.margin * 100 : null;
+      var sideTxt = p.side === 'long' ? '多' : '空';
+      var perp = p.mode === 'perp';
+      var liqTxt = '—';
+      if (perp) { var liq = p.side === 'long' ? p.entry * (1 - 1 / p.lev + MMR) : p.entry * (1 + 1 / p.lev - MMR); liqTxt = fp(liq); }
+      // 止损止盈进度（现价在 stop→target 之间的位置）
+      var prog = null;
+      if (cur && p.stop !== null && p.target !== null && p.target !== p.stop) {
+        prog = Math.max(0, Math.min(100, (cur - p.stop) / (p.target - p.stop) * 100));
+        if (p.side === 'short') prog = 100 - prog;
+      }
+      return '<div class="bot-row ' + p.side + '" data-id="' + p.id + '">' +
+        '<div class="b-main"><span class="b-side ' + (p.side === 'long' ? 'up' : 'down') + '">' + sideTxt + '</span>' +
+        '<b>' + p.pair + '</b><i>' + (perp ? '永续 ' + p.lev + '×' : '现货') + (p.auto ? ' · 信号「' + (p.sig || '') + '」' : '') + '</i></div>' +
+        '<div class="b-cell"><span class="l">入场 → 现价</span><b class="mono">' + fp(p.entry) + ' → ' + (cur ? fp(cur) : '—') + '</b></div>' +
+        '<div class="b-cell"><span class="l">数量 / 名义</span><b class="mono">' + p.qty.toFixed(p.qty >= 1 ? 4 : 6) + ' · ' + fUSD(p.notional) + '</b></div>' +
+        '<div class="b-cell"><span class="l">止损 / 止盈' + (perp ? ' / 强平' : '') + '</span><b class="mono">' + (p.stop === null ? '未设' : fp(p.stop)) + ' / ' + (p.target === null ? '未设' : fp(p.target)) + (perp ? ' / ' + liqTxt : '') + '</b></div>' +
+        '<div class="b-cell"><span class="l">浮动盈亏</span><b class="mono ' + (n === null ? '' : cls(n)) + '">' + (n === null ? '—' : (n >= 0 ? '+' : '−') + fUSD(Math.abs(n))) + (roi === null ? '' : ' · ' + pct(roi, 1)) + '</b></div>' +
+        '<div class="b-cell"><span class="l">持仓时长</span><b class="mono">' + holdStr(now - p.openAt) + '</b></div>' +
+        (prog === null ? '' : '<div class="b-prog"><span style="width:' + prog.toFixed(1) + '%"></span><em class="mono">止损</em><em class="mono">止盈</em></div>') +
+        '<button class="btn sm b-close" data-close="' + p.id + '">平仓</button>' +
+        '</div>';
+    }).join('');
+    $$('#' + el.id + ' .b-close').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = st.positions.filter(function (x) { return x.id === b.dataset.close; })[0];
+        if (p) { close(p, 'manual'); render(); }
       });
-    }
+    });
+  }
 
-    // 历史（只显示当前盘）
-    var myHist = st.history.filter(function (h) { return isAuto ? !!h.auto : !h.auto; });
-    $('#bot-histn').textContent = myHist.length ? myHist.length + ' 笔' : '';
-    if (!myHist.length) {
-      $('#bot-hist').innerHTML = '<div class="bot-empty">' + (isAuto ? '自动盘暂无平仓记录' : '手动盘暂无平仓记录') + '</div>';
-    } else {
-      $('#bot-hist').innerHTML = myHist.slice(0, 20).map(function (h) {
-        var t = A.nowUTC8 ? new Date(h.closeAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-        return '<div class="bot-hrow">' +
-          '<span class="b-side ' + (h.side === 'long' ? 'up' : 'down') + '">' + (h.side === 'long' ? '多' : '空') + '</span>' +
-          '<b>' + h.pair + '</b><i>' + (h.mode === 'perp' ? '永续 ' + h.lev + '×' : '现货') + '</i>' +
-          '<span class="mono b-px">' + fp(h.entry) + ' → ' + fp(h.exit) + '</span>' +
-          '<span class="b-rs">' + reasonTxt(h.reason) + '</span>' +
-          '<span class="mono b-pnl ' + cls(h.pnl) + '">' + (h.pnl >= 0 ? '+' : '−') + fUSD(Math.abs(h.pnl)) + (h.roi === null ? '' : ' · ' + pct(h.roi, 1)) + '</span>' +
-          '<span class="mono b-time">' + t + '</span>' +
-          '</div>';
-      }).join('');
-    }
+  function renderHist(el, list, emptyTxt) {
+    if (!el) return;
+    if (!list.length) { el.innerHTML = '<div class="bot-empty">' + emptyTxt + '</div>'; return; }
+    el.innerHTML = list.slice(0, 20).map(function (h) {
+      var t = A.nowUTC8 ? new Date(h.closeAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      return '<div class="bot-hrow">' +
+        '<span class="b-side ' + (h.side === 'long' ? 'up' : 'down') + '">' + (h.side === 'long' ? '多' : '空') + '</span>' +
+        '<b>' + h.pair + '</b><i>' + (h.mode === 'perp' ? '永续 ' + h.lev + '×' : '现货') + '</i>' +
+        '<span class="mono b-px">' + fp(h.entry) + ' → ' + fp(h.exit) + '</span>' +
+        '<span class="b-rs">' + reasonTxt(h.reason) + '</span>' +
+        '<span class="mono b-pnl ' + cls(h.pnl) + '">' + (h.pnl >= 0 ? '+' : '−') + fUSD(Math.abs(h.pnl)) + (h.roi === null ? '' : ' · ' + pct(h.roi, 1)) + '</span>' +
+        '<span class="mono b-time">' + t + '</span>' +
+        '</div>';
+    }).join('');
   }
 
   load();

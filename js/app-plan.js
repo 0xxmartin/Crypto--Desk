@@ -372,7 +372,7 @@ var APP = window.APP || {};
       effLev: notional / st.equity, marginUse: margin / st.equity * 100, fund: f, a: a, p: p
     };
   }
-  /* 短期交易参考面板：偏向结论 + 因子明细 + 建议价位 + 预期持仓 */
+  /* 短期交易参考面板：左右两栏（左=事实建议+偏向+价位，右=因子明细+说明） */
   function renderCalc() {
     var el = $('#short-panel'); if (!el) return;
     var r = shortRef;
@@ -380,7 +380,8 @@ var APP = window.APP || {};
     var dirCls = r.dir === 'long' ? 'up' : r.dir === 'short' ? 'down' : 'neu';
     var holdTxt = r.holdMin >= 60 ? (r.holdMin / 60).toFixed(1) + ' 小时' : r.holdMin + ' 分钟';
     var v = r.advice;
-    var h = '<div class="short-advice ' + v.cls + '">' +
+    // 左栏：事实建议 + 短线偏向 + 建议价位
+    var hL = '<div class="short-advice ' + v.cls + '">' +
       '<div class="sa-top"><b>' + CH.esc(v.title) + '</b><span class="sa-asof mono">' + CH.esc(v.asof) + '</span></div>' +
       '<div class="sa-line">' + CH.esc(v.line) + '</div>' +
       '<div class="sa-cond">' + CH.esc(v.cond) + '</div>' +
@@ -388,20 +389,19 @@ var APP = window.APP || {};
       '<div class="sa-facts">' + v.facts.map(function (s) { return '<span>' + CH.esc(s) + '</span>'; }).join('') + '</div>' +
       (v.btn ? '<div class="sa-act"><button class="btn sm ' + (v.btnSide === 'long' ? 'bot-buy' : 'bot-sell') + '" id="short-act">' + CH.esc(v.btn) + '</button><span>仅模拟盘，不涉及真实资金</span></div>' : '') +
       '</div>';
-    h += '<div class="short-verdict ' + dirCls + '">' +
+    hL += '<div class="short-verdict ' + dirCls + '">' +
       '<div class="sv-main"><span class="sv-l">短线偏向</span><b class="sv-v">' + r.verdict + '</b><span class="sv-s">信号强度 ' + r.strength + ' · 评分 ' + (r.bias >= 0 ? '+' : '') + r.bias.toFixed(2) + '</span></div>' +
       '<div class="sv-meta"><span>预期持仓 <b class="mono">' + holdTxt + '</b></span><span>ATR(14) <b class="mono">' + fp(r.a) + '</b>' + (r.atrPct !== null ? '（' + r.atrPct.toFixed(2) + '%）' : '') + '</span></div>' +
       '</div>';
-    // 建议价位
-    h += '<div class="short-levels">' +
+    hL += '<div class="short-levels">' +
       '<div><span class="l">参考入场</span><b class="mono">' + fp(r.entry) + '</b><span class="s">现价</span></div>' +
       '<div><span class="l">止损</span><b class="mono down">' + fp(r.stop) + '</b><span class="s">0.8 ATR</span></div>' +
       '<div><span class="l">目标 1</span><b class="mono up">' + fp(r.t1) + '</b><span class="s">1.2 ATR</span></div>' +
       '<div><span class="l">目标 2</span><b class="mono up">' + fp(r.t2) + '</b><span class="s">1.8 ATR</span></div>' +
       '<div><span class="l">风险回报</span><b class="mono ' + (r.rr >= 1.5 ? 'up' : 'down') + '">1 : ' + r.rr.toFixed(2) + '</b><span class="s">目标 2 / 止损</span></div>' +
       '</div>';
-    // 因子明细
-    h += '<div class="short-factors">' + r.factors.map(function (x) {
+    // 右栏：因子明细 + 说明
+    var hR = '<div class="short-factors">' + r.factors.map(function (x) {
       var c = x.score > 0 ? 'up' : x.score < 0 ? 'down' : 'neu';
       var arrow = x.score > 0 ? '▲偏多' : x.score < 0 ? '▼偏空' : '●中性';
       return '<div class="sf-row"><span class="sf-n">' + CH.esc(x.name) + '</span>' +
@@ -410,11 +410,11 @@ var APP = window.APP || {};
         '<span class="sf-note">' + CH.esc(x.note) + '</span>' +
         '<span class="sf-w mono">权重 ' + x.w.toFixed(1) + '</span></div>';
     }).join('') + '</div>';
-    h += '<div class="short-note">短线参考由 RSI、EMA9/21、24h 区间位置、资金费率、多空比、主动买卖比、情绪共 7 个因子加权得出；' +
+    hR += '<div class="short-note">短线参考由 RSI、EMA9/21、24h 区间位置、资金费率、多空比、主动买卖比、情绪共 7 个因子加权得出；' +
       '止损/目标按 ATR 的 0.8 / 1.2 / 1.8 倍给出，预期持仓为估算值。评分绝对值低于 0.18 判为观望。' +
       (r.srcNote ? '（本次 K 线暂缺，部分读数取自' + CH.esc(r.srcNote) + '）' : '') +
-      '点下方「买入 / 卖出」由虚拟机器人按实时价模拟开仓并自动跟踪盈亏。以上为实时数据推导，不构成投资建议。</div>';
-    el.innerHTML = h;
+      '点「买入 / 卖出」由虚拟机器人按实时价模拟开仓并自动跟踪盈亏。以上为实时数据推导，不构成投资建议。</div>';
+    el.innerHTML = '<div class="short-cols"><div class="short-col">' + hL + '</div><div class="short-col r">' + hR + '</div></div>';
     var actBtn = $('#short-act');
     if (actBtn && A.Bot) actBtn.addEventListener('click', function () { A.Bot.open(v.btnSide); });
   }
