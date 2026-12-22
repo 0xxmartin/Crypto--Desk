@@ -103,12 +103,12 @@
 
 /* ---------- 交易计划 ---------- */
 #view-plan.active { display: flex; flex-direction: column; gap: 12px; }
-.plan-row { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 12px; }
+.plan-row { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
 .plan-row2 { flex: 0 0 auto; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .plan-row > .card, .plan-row2 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 /* 框随内容收紧：列表限高内部滚动，不再固定行高裁切 */
 .plan-row .ladder, .plan-row .triggers { flex: none; max-height: 168px; overflow: auto; }
-.plan-row .setups { flex: none; max-height: 214px; overflow: auto; }
+.plan-row2 .setups { flex: none; max-height: 220px; overflow: auto; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 .plan-row2 .short-col.r { max-height: 250px; }
 .plan-row2 .short-col.l { max-height: 300px; overflow: auto; }
 /* 收紧框体留白：条目更密、卡片头更薄 */
@@ -116,7 +116,7 @@
 .plan-row .lad-row { min-height: 30px; gap: 8px; padding: 0 10px; }
 .plan-row .trig { padding: 5px 10px; gap: 8px; }
 .plan-row3 .trade-plan { overflow: hidden; padding-bottom: 8px; }
-.plan-row .setup-hd, .plan-row .setup { grid-template-columns: minmax(0, 1.55fr) 46px minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.2fr) 64px; }
+.plan-row2 .setup-hd, .plan-row2 .setup { grid-template-columns: minmax(0, 1.55fr) 46px minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.2fr) 64px; }
 .setup .side { font-weight: 800; font-size: 12px; }
 .calc-in { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 2px 0 6px; }
 .calc-in label { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
