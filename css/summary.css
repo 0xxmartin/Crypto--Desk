@@ -32,7 +32,7 @@ body { padding: 22px 12px 40px; }
 .kpi .l { font-size: 7.5pt; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi .v { font-size: 13pt; font-weight: 800; letter-spacing: -.3px; margin: 2px 0 1px; white-space: nowrap; }
 .kpi .d { font-size: 7.5pt; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pos { color: var(--red); } .neg { color: var(--green); } .neu { color: var(--muted); }
+.pos { color: var(--green); } .neg { color: var(--red); } .neu { color: var(--muted); }
 
 /* 区块 */
 .block { margin-top: 13px; }

@@ -48,27 +48,44 @@ var APP = window.APP || {};
   /* ---------- 短期交易参考（多因子打分 → 偏向 + 建议价位 + 预期持仓） ---------- */
   var shortRef = null;
   function buildShort() {
-    var S = A.Crypto.S, p = px(), a = atr(), k = S.k, tk = S.tk || {};
-    if (!p || !k || k.length < 20) { shortRef = null; return; }
-    var r = rsi(k, 14), e9 = ema(k, 9), e21 = ema(k, 21), f = fund();
+    var S = A.Crypto.S, p = px(), a = atr(), k = S.k, tk = Object.assign({}, S.tk || {});
+    var pn = (S.panic && S.panic.pair === S.pair) ? S.panic : {};
+    // 数据兜底：K 线或 ticker 暂缺时，用云端 /api/live?t=panic 已取到的现价、ATR、24h 区间顶上，
+    // 保证「短期交易参考」始终有实时读数，而不是空白或「未取得数据」
+    var srcNote = '';
+    if (!p && pn.price) { p = pn.price; srcNote = '云端汇总'; }
+    if (!a && pn.atr && pn.atr.abs) {
+      a = pn.atr.abs / Math.sqrt(Math.max(1, 86400 / tfSec())); // 日线 ATR 按 √时间折算到当前周期
+      srcNote = srcNote || '云端日线 ATR 折算';
+    }
+    if (!tk.hi && pn.hi) tk.hi = pn.hi;
+    if (!tk.lo && pn.lo) tk.lo = pn.lo;
+    if (!p) { shortRef = null; return; }
+    var haveK = !!(k && k.length >= 20);
+    var r = haveK ? rsi(k, 14) : null, e9 = haveK ? ema(k, 9) : null, e21 = haveK ? ema(k, 21) : null;
+    var f = fund();
+    if (f === null && pn.funding && pn.funding.rate !== undefined) f = pn.funding.rate;
     var ls = S.ls && S.ls.length ? S.ls[S.ls.length - 1] : null;
+    if (!ls && pn.ls) ls = { long: pn.ls.longPct != null ? pn.ls.longPct / 100 : null, ratio: pn.ls.ratio };
     var tkr = S.tkr && S.tkr.length ? S.tkr[S.tkr.length - 1] : null;
+    if (!tkr && pn.taker) tkr = { ratio: pn.taker.ratio, buy: pn.taker.buy, sell: pn.taker.sell };
     var fng = S.fng && S.fng.length ? S.fng[0] : null;
+    if (!fng && pn.fearGreed) fng = { v: pn.fearGreed.v, c: pn.fearGreed.cls };
     var hi = tk.hi, lo = tk.lo;
     // 区间位置：0=贴底 100=贴顶
     var rangePos = hi && lo && hi > lo ? Math.max(0, Math.min(100, (p - lo) / (hi - lo) * 100)) : null;
 
-    // 每个因子：score 正=偏多 负=偏空，weight 权重，txt 说明
+    // 每个因子：score 正=偏多 负=偏空，weight 权重，note 说明
     var F = [];
     function add(name, val, score, w, note) { F.push({ name: name, val: val, score: score, w: w, note: note }); }
     // 1) RSI：超卖偏多、超买偏空
     add('RSI(14)', r === null ? '—' : r.toFixed(1),
       r === null ? 0 : r <= 30 ? 1 : r >= 70 ? -1 : (r < 45 ? 0.3 : r > 55 ? -0.3 : 0), 1.2,
-      r === null ? '数据不足' : r <= 30 ? '超卖，反弹概率上升' : r >= 70 ? '超买，回调风险上升' : r < 45 ? '偏弱' : r > 55 ? '偏强' : '中性');
+      r === null ? (haveK ? '数据不足' : 'K 线暂缺，等待补充') : r <= 30 ? '超卖，反弹概率上升' : r >= 70 ? '超买，回调风险上升' : r < 45 ? '偏弱' : r > 55 ? '偏强' : '中性');
     // 2) EMA9/21：短均线在长均线上方偏多
     add('EMA9/21', e9 && e21 ? (e9 > e21 ? '多头上穿' : '空头下穿') : '—',
       e9 && e21 ? (e9 > e21 ? 1 : -1) : 0, 1.3,
-      e9 && e21 ? 'EMA9 ' + fp(e9) + ' ' + (e9 > e21 ? '>' : '<') + ' EMA21 ' + fp(e21) : '数据不足');
+      e9 && e21 ? 'EMA9 ' + fp(e9) + ' ' + (e9 > e21 ? '>' : '<') + ' EMA21 ' + fp(e21) : (haveK ? '数据不足' : 'K 线暂缺，等待补充'));
     // 3) 24h 区间位置：贴底偏多（承接）、贴顶偏空（追高风险）
     add('24h 区间位置', rangePos === null ? '—' : rangePos.toFixed(0) + '%',
       rangePos === null ? 0 : rangePos <= 25 ? 0.8 : rangePos >= 75 ? -0.8 : 0, 1,
@@ -95,15 +112,57 @@ var APP = window.APP || {};
     var bias = wsum ? ssum / wsum : 0;   // -1 ~ +1
     var dir = bias > 0.18 ? 'long' : bias < -0.18 ? 'short' : 'flat';
     var long = dir !== 'short';
-    // 建议价位：短线用更紧的 ATR 倍数（止损 0.8 / 目标 1.6），比中线方案更小
+    // 建议价位：短线用更紧的 ATR 倍数（止损 0.8 / 目标 1.2、1.8），比中线方案更小
     var aUse = a || p * 0.006;
     var entry = p, stop = long ? p - aUse * 0.8 : p + aUse * 0.8, t1 = long ? p + aUse * 1.2 : p - aUse * 1.2, t2 = long ? p + aUse * 1.8 : p - aUse * 1.8;
     var rr = Math.abs(t2 - entry) / Math.abs(entry - stop);
     // 预期持仓：目标距离 ≈ 1.8 ATR，按 ATR/根 的推进速度估算
     var bars = 1.8 / 0.5, holdMin = Math.round(bars * tfSec() / 60);
+
+    // 事实买入建议：完全由上面 7 个实时因子推导，写明「买 / 不买 / 等什么价位」
+    var reasons = F.filter(function (x) { return x.score !== 0 && x.note && x.note !== '数据不足' && x.note !== 'K 线暂缺，等待补充'; })
+      .sort(function (x, y) { return Math.abs(y.score * y.w) - Math.abs(x.score * x.w); })
+      .slice(0, 3).map(function (x) { return x.name + ' ' + x.val + '（' + x.note + '）'; });
+    var buyZone = lo ? Math.max(lo, p - aUse * 0.8) : p - aUse * 0.8;
+    var breakZone = hi ? hi : p + aUse * 1.2;
+    var advice;
+    if (dir === 'long') {
+      advice = {
+        action: 'buy', cls: 'up', title: '事实建议：现价可尝试买入（短线）',
+        line: '7 因子净评分 ' + (bias >= 0 ? '+' : '') + bias.toFixed(2) + '，偏多；按现价 ' + fp(entry) + ' 入场，止损 ' + fp(stop) + '，目标 ' + fp(t1) + ' / ' + fp(t2) + '（1:' + rr.toFixed(2) + '）。',
+        cond: '执行前提：价格不跌破 ' + fp(stop) + '；若主动买卖比转弱或跌破止损，立即离场。',
+        btn: '按建议模拟买入', btnSide: 'long'
+      };
+    } else if (dir === 'short') {
+      advice = {
+        action: 'avoid', cls: 'down', title: '事实建议：不建议买入，短线偏空',
+        line: '7 因子净评分 ' + bias.toFixed(2) + '，偏空；此时买入胜率不占优。若做空参考入场 ' + fp(entry) + '、止损 ' + fp(stop) + '、目标 ' + fp(t1) + ' / ' + fp(t2) + '。',
+        cond: '转多条件：收复 ' + fp(breakZone) + ' 且评分回到 +0.18 以上，再考虑买入。',
+        btn: '按建议模拟卖出', btnSide: 'short'
+      };
+    } else {
+      advice = {
+        action: 'wait', cls: 'neu', title: '事实建议：暂不买入，等待方向确认',
+        line: '7 因子净评分 ' + (bias >= 0 ? '+' : '') + bias.toFixed(2) + '，多空信号相互抵消，现价 ' + fp(entry) + ' 没有明显边缘。',
+        cond: '买点触发：回踩 ' + fp(buyZone) + ' 不破且买盘回升，或站稳 ' + fp(breakZone) + ' 后评分转正；在此之前不追单。',
+        btn: '', btnSide: ''
+      };
+    }
+    advice.reasons = reasons;
+    advice.facts = [
+      '现价 ' + fp(p) + (tk.chg !== null && tk.chg !== undefined ? '（24h ' + pct(tk.chg) + '）' : ''),
+      '24h 区间 ' + (hi ? fp(hi) : '—') + ' / ' + (lo ? fp(lo) : '—') + (rangePos !== null ? '，位置 ' + rangePos.toFixed(0) + '%' : ''),
+      '恐惧贪婪 ' + (fng ? fng.v + '/100' : '—'),
+      '资金费率 ' + (f === null ? '—' : (f * 100).toFixed(4) + '%/8h'),
+      '主动买卖比 ' + (tkr && tkr.ratio ? tkr.ratio.toFixed(2) + '×' : '—'),
+      'ATR(14) ' + fp(aUse) + '（' + (aUse / p * 100).toFixed(2) + '%）'
+    ];
+    advice.asof = S.qAt ? S.qAt + ' UTC+8 · ' + (S.qSrc || '') : '实时';
+    advice.srcNote = srcNote;
+
     shortRef = {
       factors: F, bias: bias, dir: dir, entry: entry, stop: stop, t1: t1, t2: t2, rr: rr, a: aUse, p: p,
-      holdMin: holdMin, atrPct: p ? aUse / p * 100 : null,
+      holdMin: holdMin, atrPct: p ? aUse / p * 100 : null, haveK: haveK, srcNote: srcNote, advice: advice,
       verdict: dir === 'long' ? '偏多' : dir === 'short' ? '偏空' : '观望',
       strength: Math.abs(bias) < 0.18 ? '弱' : Math.abs(bias) < 0.45 ? '中' : '强'
     };
@@ -317,10 +376,19 @@ var APP = window.APP || {};
   function renderCalc() {
     var el = $('#short-panel'); if (!el) return;
     var r = shortRef;
-    if (!r) { el.innerHTML = '<div class="empty" style="height:auto;padding:26px 10px"><div class="ic">⌗</div>未取得足够的实时 K 线，无法生成短线参考</div>'; return; }
+    if (!r) { el.innerHTML = '<div class="empty" style="height:auto;padding:26px 10px"><div class="ic">⌗</div>正在拉取实时行情，稍后自动生成事实买入建议…</div>'; return; }
     var dirCls = r.dir === 'long' ? 'up' : r.dir === 'short' ? 'down' : 'neu';
     var holdTxt = r.holdMin >= 60 ? (r.holdMin / 60).toFixed(1) + ' 小时' : r.holdMin + ' 分钟';
-    var h = '<div class="short-verdict ' + dirCls + '">' +
+    var v = r.advice;
+    var h = '<div class="short-advice ' + v.cls + '">' +
+      '<div class="sa-top"><b>' + CH.esc(v.title) + '</b><span class="sa-asof mono">' + CH.esc(v.asof) + '</span></div>' +
+      '<div class="sa-line">' + CH.esc(v.line) + '</div>' +
+      '<div class="sa-cond">' + CH.esc(v.cond) + '</div>' +
+      (v.reasons.length ? '<div class="sa-why"><span>主要依据</span>' + v.reasons.map(function (s) { return '<i>' + CH.esc(s) + '</i>'; }).join('') + '</div>' : '') +
+      '<div class="sa-facts">' + v.facts.map(function (s) { return '<span>' + CH.esc(s) + '</span>'; }).join('') + '</div>' +
+      (v.btn ? '<div class="sa-act"><button class="btn sm ' + (v.btnSide === 'long' ? 'bot-buy' : 'bot-sell') + '" id="short-act">' + CH.esc(v.btn) + '</button><span>仅模拟盘，不涉及真实资金</span></div>' : '') +
+      '</div>';
+    h += '<div class="short-verdict ' + dirCls + '">' +
       '<div class="sv-main"><span class="sv-l">短线偏向</span><b class="sv-v">' + r.verdict + '</b><span class="sv-s">信号强度 ' + r.strength + ' · 评分 ' + (r.bias >= 0 ? '+' : '') + r.bias.toFixed(2) + '</span></div>' +
       '<div class="sv-meta"><span>预期持仓 <b class="mono">' + holdTxt + '</b></span><span>ATR(14) <b class="mono">' + fp(r.a) + '</b>' + (r.atrPct !== null ? '（' + r.atrPct.toFixed(2) + '%）' : '') + '</span></div>' +
       '</div>';
@@ -344,8 +412,11 @@ var APP = window.APP || {};
     }).join('') + '</div>';
     h += '<div class="short-note">短线参考由 RSI、EMA9/21、24h 区间位置、资金费率、多空比、主动买卖比、情绪共 7 个因子加权得出；' +
       '止损/目标按 ATR 的 0.8 / 1.2 / 1.8 倍给出，预期持仓为估算值。评分绝对值低于 0.18 判为观望。' +
-      '点下方「买入 / 卖出」由虚拟机器人按实时价模拟开仓并自动跟踪盈亏。本页不构成投资建议。</div>';
+      (r.srcNote ? '（本次 K 线暂缺，部分读数取自' + CH.esc(r.srcNote) + '）' : '') +
+      '点下方「买入 / 卖出」由虚拟机器人按实时价模拟开仓并自动跟踪盈亏。以上为实时数据推导，不构成投资建议。</div>';
     el.innerHTML = h;
+    var actBtn = $('#short-act');
+    if (actBtn && A.Bot) actBtn.addEventListener('click', function () { A.Bot.open(v.btnSide); });
   }
 
   function checklist() {

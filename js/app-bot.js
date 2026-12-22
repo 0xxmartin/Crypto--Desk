@@ -4,7 +4,7 @@
    - 两种口径：现货（无杠杆、无强平、无资金费）/ 永续（杠杆、保证金、强平价、资金费）
    - 触及止损 / 止盈自动平仓；也可手动平仓
    - 持仓、历史、累计统计持久化在 localStorage，刷新页面不丢
-   - 盈亏颜色沿用站内约定：.up = 红（盈利） / .down = 绿（亏损），与 A.Crypto.cls 一致
+   - 盈亏颜色沿用加密资产惯例：.up = 绿（盈利） / .down = 红（亏损），与 A.Crypto.cls 一致
 ------------------------------------------------------------------- */
 var APP = window.APP || {};
 (function (A) {
@@ -103,7 +103,7 @@ var APP = window.APP || {};
     };
     st.positions.push(pos);
     save();
-    A.toast('<div class="ti" style="color:' + (side === 'long' ? 'var(--red)' : 'var(--green)') + '">' + (side === 'long' ? '▲' : '▼') + '</div><div><b>机器人' + (side === 'long' ? '买入' : '卖出') + ' ' + pair + ' @ ' + fp(px) + '</b><span>' + (perp ? '永续 ' + lev + '× · 保证金 ' + fUSD(amt) : '现货 · 投入 ' + fUSD(amt)) + ' · 已开始自动跟踪盈亏</span></div>', '', 3600);
+    A.toast('<div class="ti" style="color:' + (side === 'long' ? 'var(--green)' : 'var(--red)') + '">' + (side === 'long' ? '▲' : '▼') + '</div><div><b>机器人' + (side === 'long' ? '买入' : '卖出') + ' ' + pair + ' @ ' + fp(px) + '</b><span>' + (perp ? '永续 ' + lev + '× · 保证金 ' + fUSD(amt) : '现货 · 投入 ' + fUSD(amt)) + ' · 已开始自动跟踪盈亏</span></div>', '', 3600);
     return pos;
   }
   function close(pos, reason) {
@@ -121,7 +121,7 @@ var APP = window.APP || {};
     if (st.history.length > MAX_HIST) st.history.length = MAX_HIST;
     save();
     var win = net >= 0;
-    A.toast('<div class="ti" style="color:' + (win ? 'var(--red)' : 'var(--green)') + '">' + (win ? '✓' : '✕') + '</div><div><b>已平仓 ' + pos.pair + ' @ ' + fp(px) + '</b><span>' + (reason === 'stop' ? '触及止损' : reason === 'target' ? '触及止盈' : '手动平仓') + ' · 净盈亏 ' + (win ? '+' : '−') + fUSD(Math.abs(net)) + '</span></div>', '', 4200);
+    A.toast('<div class="ti" style="color:' + (win ? 'var(--green)' : 'var(--red)') + '">' + (win ? '✓' : '✕') + '</div><div><b>已平仓 ' + pos.pair + ' @ ' + fp(px) + '</b><span>' + (reason === 'stop' ? '触及止损' : reason === 'target' ? '触及止盈' : '手动平仓') + ' · 净盈亏 ' + (win ? '+' : '−') + fUSD(Math.abs(net)) + '</span></div>', '', 4200);
   }
   function closeAll() { st.positions.slice().forEach(function (p) { close(p, 'manual'); }); }
   function reset() {

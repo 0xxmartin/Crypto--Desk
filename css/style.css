@@ -19,8 +19,9 @@ input, select { font-family: inherit; font-size: inherit; color: inherit; }
 ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: var(--w12); border-radius: 4px; } ::-webkit-scrollbar-track { background: transparent; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .pos { color: var(--green); } .neg { color: var(--red); } .neu { color: var(--muted); }
-.up { color: var(--red); } .down { color: var(--green); }
-#stage.western .up { color: var(--green); } #stage.western .down { color: var(--red); }
+/* 加密资产惯例：绿涨红跌 / 绿盈红亏；redup 为可切换的 A 股配色 */
+.up { color: var(--green); } .down { color: var(--red); }
+#stage.redup .up { color: var(--red); } #stage.redup .down { color: var(--green); }
 .csvg text { font-family: var(--mono); font-size: 10px; fill: var(--muted); } .csvg .lb { fill: var(--text); font-family: var(--font); font-size: 11px; } .csvg .grid { stroke: var(--w06); } .csvg .ax { stroke: var(--w15); }
 
 /* ---------- stage ---------- */
@@ -616,12 +617,15 @@ body.light { background: #dfe5ef; color: #101828; }
 .setup { position: relative; padding: 9px 10px; border-radius: 10px; border: 1px solid transparent; border-left: 3px solid var(--line2); background: var(--w03); cursor: pointer; font-size: 12px; }
 .setup.long { background: rgba(34,211,154,0.09); border-left-color: var(--green); }
 .setup.short { background: rgba(255,84,112,0.09); border-left-color: var(--red); }
+#stage.redup .setup.long { background: rgba(255,84,112,0.09); border-left-color: var(--red); }
+#stage.redup .setup.short { background: rgba(34,211,154,0.09); border-left-color: var(--green); }
 .setup:hover { border-color: var(--line2); }
 .setup.sel { border-color: var(--blue); border-left-color: var(--blue); background: rgba(91,140,255,.14); box-shadow: 0 0 0 2px rgba(91,140,255,.18); }
 .setup .sn b { font-size: 13px; display: block; white-space: nowrap; }
 .setup .sn i { font-size: 10px; color: var(--amber); font-style: normal; }
 .setup .side { justify-self: start; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px; line-height: 1.3; }
-.setup .side.up { background: rgba(255,84,112,0.18); } .setup .side.down { background: rgba(34,211,154,0.18); }
+.setup .side.up { background: rgba(34,211,154,0.18); } .setup .side.down { background: rgba(255,84,112,0.18); }
+#stage.redup .setup .side.up { background: rgba(255,84,112,0.18); } #stage.redup .setup .side.down { background: rgba(34,211,154,0.18); }
 .setup .mono { font-size: 12.5px; }
 .setup .rr { color: var(--cyan); font-weight: 600; }
 .setup .far { position: absolute; right: 6px; top: -6px; font-size: 8px; background: var(--amber); color: #101828; padding: 1px 4px; border-radius: 4px; }

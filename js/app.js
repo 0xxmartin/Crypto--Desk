@@ -16,7 +16,7 @@ var APP = window.APP || {};
     notes: DATA.seedNotes.map(function (n) { return Object.assign({}, n); }), selectedLine: null,
     breaking: false, driverStatus: Object.assign({ '#1': '风险', '#2': '关注', '#3': '正常', '#4': '关注' }, DATA.driverStatus || {}), driverLog: DATA.driverLog.slice(),
     files: JSON.parse(JSON.stringify(DATA.files)), news: DATA.news.slice(), running: null, run: null, timers: [],
-    settings: { redup: true, steps: true, autocite: false, sound: false }, playing: false
+    settings: { redup: false, steps: true, autocite: false, sound: false }, playing: false
   };
 
   /* ---------- utils ---------- */
@@ -297,7 +297,7 @@ var APP = window.APP || {};
     }
     DATA.actions.forEach(function (a) { items.push({ g: 'HY4', k: '运行：' + a.title + '（→ ' + a.clock + '）', run: function () { A.AI.open(a.id); } }); });
     items.push({ g: '估值', k: '保存版本', run: function () { A.Model.save(); } }, { g: '估值', k: '导出 .xlsx（下载）', run: function () { A.Excel.download(); } }, { g: '估值', k: '版本历史', run: A.Model.history }, { g: '估值', k: '打开 Excel 工作簿页签', run: function () { A.go('model'); A.setModelTab('workbook'); } });
-    items.push({ g: '观点', k: '引用选中的句子', run: function () { if (s.selectedLine) A.citeLine(s.selectedLine); } }, { g: '工作流', k: '跳过正在运行的工作流', run: function () { if (s.running) A.AI.skipAll(); } }, { g: '显示', k: '切换涨跌配色（红涨 / 绿涨）', run: function () { A.setSetting('redup', !s.settings.redup); } });
+    items.push({ g: '观点', k: '引用选中的句子', run: function () { if (s.selectedLine) A.citeLine(s.selectedLine); } }, { g: '工作流', k: '跳过正在运行的工作流', run: function () { if (s.running) A.AI.skipAll(); } }, { g: '显示', k: '切换涨跌配色（绿涨 / 红涨）', run: function () { A.setSetting('redup', !s.settings.redup); } });
     return items;
   }
   function renderPalette(q) {
@@ -331,7 +331,7 @@ var APP = window.APP || {};
     var s = S; s.settings[k] = val;
     $$('.switch[data-set="' + k + '"]').forEach(function (sw) { sw.classList.toggle('on', !!val); });
     if (k === 'redup') {
-      $('#stage').classList.toggle('western', !val);
+      $('#stage').classList.toggle('redup', !!val);
       if (A.Crypto) A.Crypto.render();
       A.Model.renderCharts(); if (s.view === 'outputs') A.Outputs.render();
     }

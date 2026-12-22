@@ -103,8 +103,8 @@
 
 /* ---------- 交易计划 ---------- */
 #view-plan.active { display: flex; flex-direction: column; gap: 12px; }
-.plan-row { flex: 0 0 53%; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
-.plan-row2 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
+.plan-row { flex: 0 0 33%; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
+.plan-row2 { flex: 1 1 38%; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
 .plan-row > .card, .plan-row2 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .plan-row2 .setup-hd, .plan-row2 .setup { grid-template-columns: minmax(0, 1.55fr) 46px minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.2fr) 64px; }
 .setup .side { font-weight: 800; font-size: 12px; }
@@ -185,18 +185,22 @@
 }
 
 /* ===================== 交易计划 · 短期交易参考 ===================== */
-.plan-row3 { flex: 0 0 auto; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
-.plan-row3 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; max-height: 46vh; }
+.plan-row3 { flex: 0 0 29%; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.plan-row3 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 
-.short { display: flex; flex-direction: column; gap: 9px; }
+#plan-calc > .short { display: flex; flex-direction: column; gap: 9px; }
 .short-verdict { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 9px 12px; border-radius: 10px; background: var(--w03); border-left: 3px solid var(--w15); }
-.short-verdict.up { background: rgba(255,84,112,0.10); border-left-color: var(--red); }
-.short-verdict.down { background: rgba(34,211,154,0.10); border-left-color: var(--green); }
+.short-verdict.up { background: rgba(34,211,154,0.10); border-left-color: var(--green); }
+.short-verdict.down { background: rgba(255,84,112,0.10); border-left-color: var(--red); }
+#stage.redup .short-verdict.up { background: rgba(255,84,112,0.10); border-left-color: var(--red); }
+#stage.redup .short-verdict.down { background: rgba(34,211,154,0.10); border-left-color: var(--green); }
 .short-verdict .sv-main { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
 .short-verdict .sv-l { font-size: 10.5px; color: var(--muted); }
 .short-verdict .sv-v { font-size: 20px; font-weight: 800; letter-spacing: 1px; }
-.short-verdict.up .sv-v { color: var(--red); }
-.short-verdict.down .sv-v { color: var(--green); }
+.short-verdict.up .sv-v { color: var(--green); }
+.short-verdict.down .sv-v { color: var(--red); }
+#stage.redup .short-verdict.up .sv-v { color: var(--red); }
+#stage.redup .short-verdict.down .sv-v { color: var(--green); }
 .short-verdict .sv-s { font-size: 10.5px; color: var(--muted); }
 .short-verdict .sv-meta { display: flex; gap: 14px; font-size: 10.5px; color: var(--muted); }
 .short-verdict .sv-meta b { color: var(--text); font-size: 12px; margin-left: 3px; }
@@ -216,6 +220,29 @@
 .sf-row .sf-w { font-size: 9.5px; color: var(--dim); text-align: right; white-space: nowrap; }
 .short-note { font-size: 10.5px; line-height: 1.5; color: var(--muted); padding: 6px 10px; border-radius: 8px; background: var(--w03); border-left: 3px solid var(--line2); }
 
+/* 事实买入建议：由实时因子直接给出买 / 不买 / 等待触发价 */
+.short-advice { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: rgba(34,211,154,0.08); border: 1px solid rgba(34,211,154,0.28); border-left: 3px solid var(--green); }
+.short-advice.down { background: rgba(255,84,112,0.08); border-color: rgba(255,84,112,0.28); border-left-color: var(--red); }
+.short-advice.neu { background: var(--w03); border-color: var(--line); border-left-color: var(--amber); }
+#stage.redup .short-advice.up { background: rgba(255,84,112,0.08); border-color: rgba(255,84,112,0.28); border-left-color: var(--red); }
+#stage.redup .short-advice.down { background: rgba(34,211,154,0.08); border-color: rgba(34,211,154,0.28); border-left-color: var(--green); }
+.short-advice .sa-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.short-advice .sa-top b { font-size: 14px; font-weight: 800; color: var(--green); }
+.short-advice.down .sa-top b { color: var(--red); }
+.short-advice.neu .sa-top b { color: var(--amber); }
+#stage.redup .short-advice.up .sa-top b { color: var(--red); }
+#stage.redup .short-advice.down .sa-top b { color: var(--green); }
+.short-advice .sa-asof { margin-left: auto; font-size: 9.5px; color: var(--muted); white-space: nowrap; }
+.short-advice .sa-line { font-size: 12px; line-height: 1.5; color: var(--text); }
+.short-advice .sa-cond { font-size: 11px; line-height: 1.45; color: var(--muted); }
+.short-advice .sa-why { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10px; }
+.short-advice .sa-why > span { color: var(--muted); font-weight: 700; flex: 0 0 auto; }
+.short-advice .sa-why i { font-style: normal; padding: 2px 7px; border-radius: 5px; background: var(--w06); color: var(--text); }
+.short-advice .sa-facts { display: flex; gap: 6px; flex-wrap: wrap; }
+.short-advice .sa-facts span { font-size: 10px; font-family: var(--mono); padding: 2px 7px; border-radius: 5px; background: var(--w05); color: var(--muted); }
+.short-advice .sa-act { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.short-advice .sa-act span { font-size: 10px; color: var(--muted); }
+
 /* ===================== 虚拟交易机器人 ===================== */
 .bot { display: flex; flex-direction: column; gap: 9px; }
 .bot-head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
@@ -226,10 +253,14 @@
 .bot-head .bot-chk input { accent-color: var(--blue); }
 
 .bot-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.btn.bot-buy { background: rgba(255,84,112,0.16); border-color: rgba(255,84,112,0.5); color: var(--red); font-weight: 700; }
-.btn.bot-buy:hover { background: rgba(255,84,112,0.26); }
-.btn.bot-sell { background: rgba(34,211,154,0.16); border-color: rgba(34,211,154,0.5); color: var(--green); font-weight: 700; }
-.btn.bot-sell:hover { background: rgba(34,211,154,0.26); }
+.btn.bot-buy { background: rgba(34,211,154,0.16); border-color: rgba(34,211,154,0.5); color: var(--green); font-weight: 700; }
+.btn.bot-buy:hover { background: rgba(34,211,154,0.26); }
+.btn.bot-sell { background: rgba(255,84,112,0.16); border-color: rgba(255,84,112,0.5); color: var(--red); font-weight: 700; }
+.btn.bot-sell:hover { background: rgba(255,84,112,0.26); }
+#stage.redup .btn.bot-buy { background: rgba(255,84,112,0.16); border-color: rgba(255,84,112,0.5); color: var(--red); }
+#stage.redup .btn.bot-buy:hover { background: rgba(255,84,112,0.26); }
+#stage.redup .btn.bot-sell { background: rgba(34,211,154,0.16); border-color: rgba(34,211,154,0.5); color: var(--green); }
+#stage.redup .btn.bot-sell:hover { background: rgba(34,211,154,0.26); }
 .bot-pair { margin-left: auto; font-size: 11px; color: var(--muted); }
 .bot-pair b { color: var(--text); font-size: 13px; }
 
@@ -246,12 +277,16 @@
 
 .bot-pos { display: flex; flex-direction: column; gap: 6px; }
 .bot-row { display: grid; grid-template-columns: 128px repeat(5, minmax(0, 1fr)) auto; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 9px; background: var(--w03); border-left: 3px solid var(--w15); }
-.bot-row.long { border-left-color: var(--red); }
-.bot-row.short { border-left-color: var(--green); }
+.bot-row.long { border-left-color: var(--green); }
+.bot-row.short { border-left-color: var(--red); }
+#stage.redup .bot-row.long { border-left-color: var(--red); }
+#stage.redup .bot-row.short { border-left-color: var(--green); }
 .bot-row .b-main { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .bot-row .b-side { font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
-.bot-row .b-side.up { background: rgba(255,84,112,0.18); }
-.bot-row .b-side.down { background: rgba(34,211,154,0.18); }
+.bot-row .b-side.up { background: rgba(34,211,154,0.18); }
+.bot-row .b-side.down { background: rgba(255,84,112,0.18); }
+#stage.redup .bot-row .b-side.up, #stage.redup .bot-hrow .b-side.up { background: rgba(255,84,112,0.18); }
+#stage.redup .bot-row .b-side.down, #stage.redup .bot-hrow .b-side.down { background: rgba(34,211,154,0.18); }
 .bot-row .b-main b { font-size: 13px; }
 .bot-row .b-main i { font-style: normal; font-size: 10px; color: var(--muted); white-space: nowrap; }
 .bot-row .b-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -266,8 +301,8 @@
 .bot-hist { display: flex; flex-direction: column; gap: 4px; }
 .bot-hrow { display: grid; grid-template-columns: 26px 52px 70px minmax(0, 1.3fr) 44px minmax(0, 1fr) 92px; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--w03); font-size: 11.5px; }
 .bot-hrow .b-side { font-size: 10px; font-weight: 800; padding: 2px 5px; border-radius: 5px; text-align: center; }
-.bot-hrow .b-side.up { background: rgba(255,84,112,0.18); }
-.bot-hrow .b-side.down { background: rgba(34,211,154,0.18); }
+.bot-hrow .b-side.up { background: rgba(34,211,154,0.18); }
+.bot-hrow .b-side.down { background: rgba(255,84,112,0.18); }
 .bot-hrow b { font-weight: 700; }
 .bot-hrow i { font-style: normal; font-size: 10px; color: var(--muted); white-space: nowrap; }
 .bot-hrow .b-px { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

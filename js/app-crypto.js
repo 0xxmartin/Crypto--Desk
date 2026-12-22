@@ -510,7 +510,7 @@ var APP = window.APP || {};
     return Promise.all([
       C.quotes().then(function (r) { C.mark('q', r); if (r.ok) { S.quotes = r.data; buildSparks(); } }),
       C.fearGreed().then(function (r) { C.mark('fng', r); if (r.ok) S.fng = r.data; }),
-      C.panic('BTC').then(function (r) {
+      C.panic(S.pair).then(function (r) {
         if (r && r.ok && r.data) { S.panic = r.data; S.panicAt = C.hm(r.at); S.panicSrc = r.src; }
       })
     ]);
@@ -544,7 +544,7 @@ var APP = window.APP || {};
     S.pair = t; S.k = S.tk = S.pp = S.oi = S.fh = S.ls = S.oih = S.tkr = null;
     C.state.pair = t;
     renderTerm();
-    loadFast().then(loadDeriv).then(renderAll);
+    loadFast().then(function () { return Promise.all([loadDeriv(), loadSlow()]); }).then(renderAll);
   };
   A.Crypto.setTf = function (tf) {
     if (S.tf === tf) return;

@@ -156,6 +156,15 @@
       A.go('market'); await wait(500);
       log.push('stage=' + q('#stage').className + ' headbg=' + w.getComputedStyle(q('#term-head')).backgroundColor);
     }],
+    ['btcplan', async function () {
+      A.Crypto.setPair('BTC'); A.Crypto.setTf('15m'); A.go('plan'); await wait(800);
+      await settle(12000); await wait(400);
+      var up = w.getComputedStyle(q('#plan-setups .setup.long .side')).color;
+      var dn = w.getComputedStyle(q('#plan-setups .setup.short .side')).color;
+      log.push('colors up=' + up + ' down=' + dn);
+      log.push('btcShort=' + txt('#short-panel', 620));
+      log.push('btcAdvice=' + txt('#short-panel .short-advice', 420));
+    }],
     ['errs', async function () {
       var e = w.__errs || [];
       log.push('pageErrors=' + e.length + ' :: ' + e.slice(0, 8).join(' || '));
