@@ -144,7 +144,7 @@ var APP = window.APP || {};
       advice = {
         action: 'wait', cls: 'neu', title: '事实建议：暂不买入，等待方向确认',
         line: '7 因子净评分 ' + (bias >= 0 ? '+' : '') + bias.toFixed(2) + '，多空信号相互抵消，现价 ' + fp(entry) + ' 没有明显边缘。',
-        cond: '买点触发：回踩 ' + fp(buyZone) + ' 不破且买盘回升，或站稳 ' + fp(breakZone) + ' 后评分转正；在此之前不追单。',
+        cond: '买点触发：回踩 ' + fp(buyZone) + ' 不破且买盘回升，或站稳 ' + fp(breakZone) + ' 且评分升至 +0.18 以上；在此之前不追单。',
         btn: '', btnSide: ''
       };
     }
