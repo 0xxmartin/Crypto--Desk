@@ -183,3 +183,101 @@
   .ad-head { grid-template-columns: 1fr 1fr; }
   .ad-meta-col { flex-direction: row; align-items: center; justify-content: flex-start; }
 }
+
+/* ===================== 交易计划 · 短期交易参考 ===================== */
+.plan-row3 { flex: 0 0 auto; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.plan-row3 > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; max-height: 46vh; }
+
+.short { display: flex; flex-direction: column; gap: 9px; }
+.short-verdict { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 9px 12px; border-radius: 10px; background: var(--w03); border-left: 3px solid var(--w15); }
+.short-verdict.up { background: rgba(255,84,112,0.10); border-left-color: var(--red); }
+.short-verdict.down { background: rgba(34,211,154,0.10); border-left-color: var(--green); }
+.short-verdict .sv-main { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+.short-verdict .sv-l { font-size: 10.5px; color: var(--muted); }
+.short-verdict .sv-v { font-size: 20px; font-weight: 800; letter-spacing: 1px; }
+.short-verdict.up .sv-v { color: var(--red); }
+.short-verdict.down .sv-v { color: var(--green); }
+.short-verdict .sv-s { font-size: 10.5px; color: var(--muted); }
+.short-verdict .sv-meta { display: flex; gap: 14px; font-size: 10.5px; color: var(--muted); }
+.short-verdict .sv-meta b { color: var(--text); font-size: 12px; margin-left: 3px; }
+
+.short-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.short-levels > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: 9px; background: var(--w03); border-left: 3px solid var(--line2); }
+.short-levels .l { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.short-levels b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.short-levels .s { font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+
+.short-factors { display: flex; flex-direction: column; gap: 4px; }
+.sf-row { display: grid; grid-template-columns: 104px minmax(0, 0.9fr) 62px minmax(0, 1.5fr) 58px; align-items: center; gap: 9px; padding: 5px 10px; border-radius: 8px; background: var(--w03); font-size: 11.5px; }
+.sf-row .sf-n { font-weight: 600; white-space: nowrap; }
+.sf-row .sf-v { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-row .sf-a { font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.sf-row .sf-note { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-row .sf-w { font-size: 9.5px; color: var(--dim); text-align: right; white-space: nowrap; }
+.short-note { font-size: 10.5px; line-height: 1.5; color: var(--muted); padding: 6px 10px; border-radius: 8px; background: var(--w03); border-left: 3px solid var(--line2); }
+
+/* ===================== 虚拟交易机器人 ===================== */
+.bot { display: flex; flex-direction: column; gap: 9px; }
+.bot-head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.bot-head label { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.bot-head input[type=number] { width: 88px; background: var(--w05); border: 1px solid var(--line2); border-radius: 7px; padding: 4px 7px; font-family: var(--mono); font-size: 12px; color: var(--text); text-align: right; }
+.bot-head input[type=number]:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px rgba(91,140,255,0.2); }
+.bot-head .bot-chk { cursor: pointer; }
+.bot-head .bot-chk input { accent-color: var(--blue); }
+
+.bot-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn.bot-buy { background: rgba(255,84,112,0.16); border-color: rgba(255,84,112,0.5); color: var(--red); font-weight: 700; }
+.btn.bot-buy:hover { background: rgba(255,84,112,0.26); }
+.btn.bot-sell { background: rgba(34,211,154,0.16); border-color: rgba(34,211,154,0.5); color: var(--green); font-weight: 700; }
+.btn.bot-sell:hover { background: rgba(34,211,154,0.26); }
+.bot-pair { margin-left: auto; font-size: 11px; color: var(--muted); }
+.bot-pair b { color: var(--text); font-size: 13px; }
+
+.bot-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.bot-kpi > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: 9px; background: var(--w03); border-left: 3px solid var(--line2); }
+.bot-kpi .l { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.bot-kpi b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-kpi .s { font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+
+.bot-sec { display: flex; align-items: baseline; gap: 8px; padding-top: 2px; }
+.bot-sec .bot-t { font-size: 11.5px; font-weight: 700; }
+.bot-sec .bot-n { font-size: 10.5px; color: var(--muted); }
+.bot-empty { font-size: 11.5px; color: var(--muted); padding: 14px 10px; text-align: center; border-radius: 9px; background: var(--w03); }
+
+.bot-pos { display: flex; flex-direction: column; gap: 6px; }
+.bot-row { display: grid; grid-template-columns: 128px repeat(5, minmax(0, 1fr)) auto; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 9px; background: var(--w03); border-left: 3px solid var(--w15); }
+.bot-row.long { border-left-color: var(--red); }
+.bot-row.short { border-left-color: var(--green); }
+.bot-row .b-main { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.bot-row .b-side { font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
+.bot-row .b-side.up { background: rgba(255,84,112,0.18); }
+.bot-row .b-side.down { background: rgba(34,211,154,0.18); }
+.bot-row .b-main b { font-size: 13px; }
+.bot-row .b-main i { font-style: normal; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.bot-row .b-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bot-row .b-cell .l { font-size: 9.5px; color: var(--muted); white-space: nowrap; }
+.bot-row .b-cell b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-row .b-prog { grid-column: 1 / -2; position: relative; height: 5px; border-radius: 3px; background: var(--w08); overflow: visible; }
+.bot-row .b-prog span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--green), var(--red)); }
+.bot-row .b-prog em { position: absolute; top: 6px; font-style: normal; font-size: 9px; color: var(--dim); }
+.bot-row .b-prog em:first-of-type { left: 0; }
+.bot-row .b-prog em:last-of-type { right: 0; }
+
+.bot-hist { display: flex; flex-direction: column; gap: 4px; }
+.bot-hrow { display: grid; grid-template-columns: 26px 52px 70px minmax(0, 1.3fr) 44px minmax(0, 1fr) 92px; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--w03); font-size: 11.5px; }
+.bot-hrow .b-side { font-size: 10px; font-weight: 800; padding: 2px 5px; border-radius: 5px; text-align: center; }
+.bot-hrow .b-side.up { background: rgba(255,84,112,0.18); }
+.bot-hrow .b-side.down { background: rgba(34,211,154,0.18); }
+.bot-hrow b { font-weight: 700; }
+.bot-hrow i { font-style: normal; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.bot-hrow .b-px { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-hrow .b-rs { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.bot-hrow .b-pnl { font-weight: 700; text-align: right; white-space: nowrap; }
+.bot-hrow .b-time { font-size: 10px; color: var(--dim); text-align: right; white-space: nowrap; }
+.bot-note { font-size: 10.5px; line-height: 1.5; color: var(--muted); padding: 6px 10px; border-radius: 8px; background: var(--w03); border-left: 3px solid var(--line2); }
+
+@media (max-width: 1500px) {
+  .short-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bot-row { grid-template-columns: 120px repeat(3, minmax(0, 1fr)) auto; }
+  .bot-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

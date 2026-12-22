@@ -74,22 +74,31 @@
       log.push('levels=' + qa('#plan-levels .lad-row').length + ' triggers=' + qa('#plan-triggers > div').length + ' setups=' + qa('#plan-setups .setup').length);
       log.push('setups=' + txt('#plan-setups', 360));
       log.push('triggers=' + txt('#plan-triggers', 320));
-      log.push('calc=' + txt('#c-out', 420));
-      log.push('note=' + txt('#c-note', 200));
+      log.push('short=' + txt('#short-panel', 460));
+      log.push('bot=' + txt('#plan-bot', 320));
     }],
     ['calc', async function () {
       var s = qa('#plan-setups .setup')[1]; if (!s) throw new Error('no setup');
       s.click(); await wait(300);
-      var eq = q('#c-equity'); eq.value = '200000'; eq.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250);
-      var lv = q('#c-lev'); lv.value = '10'; lv.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250);
-      log.push('setup2 entry=' + q('#c-entry').value + ' stop=' + q('#c-stop').value + ' target=' + q('#c-target').value);
-      log.push('out=' + txt('#c-out', 460));
-      click('#calc-side button[data-v="short"]'); await wait(250);
-      log.push('short=' + txt('#c-out', 300));
-      click('#calc-side button[data-v="long"]'); await wait(200);
-      click('#c-checklist'); await wait(350);
-      log.push('checklist=' + txt('#modal-title', 80) + ' rows=' + qa('#modal-body table tr').length + ' body=' + txt('#modal-body', 260));
-      click('#modal-foot .btn'); await wait(200);
+      log.push('shortRef=' + JSON.stringify(A.Plan.shortRef ? (function () { var r = A.Plan.shortRef(); return r ? { dir: r.dir, verdict: r.verdict, bias: +r.bias.toFixed(3), rr: +r.rr.toFixed(2), factors: r.factors.length } : null; })() : 'no api'));
+      log.push('calcNow=' + (A.Plan.calcNow ? 'ok' : 'missing'));
+      // 机器人：现货买入 → 持仓 → 平仓 → 历史
+      A.Bot.reset(); await wait(200);
+      click('#bot-buy'); await wait(400);
+      log.push('posAfterBuy=' + qa('#bot-pos .bot-row').length + ' kpi=' + txt('#bot-kpi', 200));
+      log.push('posRow=' + txt('#bot-pos', 320));
+      click('#bot-sell'); await wait(300);
+      log.push('posAfterSell=' + qa('#bot-pos .bot-row').length);
+      var closeBtn = q('#bot-pos .b-close'); if (closeBtn) { closeBtn.click(); await wait(300); }
+      log.push('hist=' + qa('#bot-hist .bot-hrow').length + ' histTxt=' + txt('#bot-hist', 260));
+      // 永续口径开一仓再全部平掉
+      click('#bot-mode button[data-v="perp"]'); await wait(200);
+      click('#bot-buy'); await wait(300);
+      log.push('perpPos=' + txt('#bot-pos', 300));
+      click('#bot-closeall'); await wait(300);
+      log.push('afterCloseAll pos=' + qa('#bot-pos .bot-row').length + ' hist=' + qa('#bot-hist .bot-hrow').length);
+      click('#bot-mode button[data-v="spot"]'); await wait(150);
+      A.Bot.reset(); await wait(200);
     }],
     ['call', async function () {
       A.go('call'); await wait(400);
@@ -139,7 +148,7 @@
       var c = w.getComputedStyle(q('#term-head'));
       log.push('light head color=' + c.color + ' bg=' + c.backgroundColor);
       A.go('deriv'); await wait(400); log.push('light deriv svgs=' + qa('#view-deriv svg').length);
-      A.go('plan'); await wait(400); log.push('light calc=' + txt('#c-out', 120));
+      A.go('plan'); await wait(400); log.push('light short=' + txt('#short-panel', 120) + ' bot=' + txt('#plan-bot', 120));
       A.go('chain'); await wait(400); log.push('light micro=' + txt('#chain-micro', 120));
     }],
     ['dark', async function () {

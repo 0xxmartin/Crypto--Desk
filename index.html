@@ -199,12 +199,18 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
           </div>
           <div class="plan-row2">
             <div class="card">
-              <div class="card-h"><span class="t">交易方案</span><span class="s">由实时价位与 ATR 生成 · 点击选用</span></div>
+              <div class="card-h"><span class="t">交易方案 · 短线</span><span class="s">由实时价位与 ATR 生成 · 点击选用</span></div>
               <div class="trade-plan"><div class="setups" id="plan-setups"></div></div>
             </div>
             <div class="card">
-              <div class="card-h"><span class="t">仓位计算器 · 永续口径</span><span class="s">杠杆 / 保证金 / 强平价 / 资金费</span></div>
+              <div class="card-h"><span class="t">短期交易参考</span><span class="s">7 因子加权 · 偏向 / 价位 / 预期持仓</span></div>
               <div class="trade-plan"><div class="sizing" id="plan-calc"></div></div>
+            </div>
+          </div>
+          <div class="plan-row3">
+            <div class="card">
+              <div class="card-h"><span class="t">虚拟交易机器人 · 模拟盘</span><span class="s">点买入 / 卖出按实时价开仓 · 每 5 秒自动重算盈亏</span></div>
+              <div class="trade-plan"><div class="bot" id="plan-bot"></div></div>
             </div>
           </div>
         </section>
@@ -407,6 +413,7 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
 <script src="js/app-crypto.js"></script>
 <script src="js/app-airdrop.js"></script>
 <script src="js/app-plan.js"></script>
+<script src="js/app-bot.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
