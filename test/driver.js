@@ -208,6 +208,56 @@
       log.push('btcShort=' + txt('#short-panel', 620));
       log.push('btcAdvice=' + txt('#short-panel .short-advice', 420));
     }],
+    ['stream', async function () {
+      A.Crypto.setPair('BTC'); A.Crypto.setTf('15m'); A.go('plan'); await wait(600);
+      await settle(10000); await wait(400);
+      var hasWs = typeof C.streamPrice === 'function' && typeof A.Plan.tick === 'function';
+      var sel = A.Plan.selectedSetup();
+      log.push('wsApi=' + hasWs + ' wsOn=' + S().wsOn + ' wsSrc=' + (S().wsSrc || 'none') + ' qSrc=' + (S().qSrc || 'none') + ' sel=' + (sel ? sel.id + ':' + sel.side : 'none'));
+      if (!hasWs) throw new Error('missing stream API');
+      // 选中 C 方案（做空）后开仓，止损止盈的盈亏比应与方案一致
+      click('#plan-setups .setup[data-id="c"]'); await wait(200);
+      var c = A.Plan.selectedSetup(), px = A.Bot.priceOf('BTC');
+      var lv = A.Bot.planLevels('short', px);
+      var rrPlan = Math.abs(c.t2 - c.entry) / Math.abs(c.entry - c.stop);
+      var rrOpen = lv ? Math.abs(px - lv.target) / Math.abs(lv.stop - px) : 0;
+      log.push('planLevels=' + JSON.stringify(lv) + ' rrPlan=' + rrPlan.toFixed(2) + ' rrOpen=' + rrOpen.toFixed(2));
+      if (!lv || !(lv.stop > px && lv.target < px) || Math.abs(rrOpen - rrPlan) > 0.05) throw new Error('planLevels mismatch');
+      A.Bot.reset();
+      click('#bot-sell'); await wait(250);
+      var pos = A.Bot.state.positions.filter(function (p) { return !p.auto; })[0];
+      log.push('openPlan=' + (pos ? pos.plan : 'none') + ' sl=' + (pos ? pos.stop : 0) + ' tp=' + (pos ? pos.target : 0) + ' row=' + txt('#bot-pos', 160));
+      if (!pos || pos.plan !== c.name) throw new Error('open did not follow selected setup');
+      A.Bot.reset(); await wait(150);
+      // 用模拟 WebSocket 验证「秒级推送 → 现价更新 → 止损止盈判定」链路，不依赖浏览器外网
+      var origWS = w.WebSocket, hiddenDesc = Object.getOwnPropertyDescriptor(w.document, 'hidden');
+      function MockWS(url) {
+        this.url = url; this.onopen = this.onmessage = this.onerror = this.onclose = null;
+        var self = this;
+        setTimeout(function () {
+          if (self.onopen) self.onopen();
+          setTimeout(function () {
+            var d;
+            if (url.indexOf('gateio') >= 0) d = { channel: 'spot.tickers', event: 'update', result: { currency_pair: 'BTC_USDT', last: '47010.5', change_percentage: '2.5', high_24h: '49500', low_24h: '44600', quote_volume: '1000000' } };
+            else if (url.indexOf('bybit') >= 0) d = { topic: 'tickers.BTCUSDT', data: { symbol: 'BTCUSDT', lastPrice: '47010.5', priceChangePercent: '2.5', highPrice24h: '49500', lowPrice24h: '44600', turnover24h: '1000000' } };
+            else if (url.indexOf('okx') >= 0) d = { arg: { channel: 'tickers', instId: 'BTC-USDT' }, data: [{ last: '47010.5', open24h: '45864', high24h: '49500', low24h: '44600', volCcy24h: '1000000' }] };
+            else d = { c: '47010.5', P: '2.5', h: '49500', l: '44600', q: '1000000' };
+            if (self.onmessage) self.onmessage({ data: JSON.stringify(d) });
+          }, 50);
+        }, 20);
+      }
+      MockWS.prototype.send = function () {};
+      MockWS.prototype.close = function () {};
+      try { Object.defineProperty(w.document, 'hidden', { value: false, configurable: true }); } catch (e) {}
+      w.WebSocket = MockWS;
+      A.Crypto.stopStream(); A.Crypto.startStream();
+      await wait(350);
+      var got = { wsOn: S().wsOn, wsSrc: S().wsSrc, px: S().tk && S().tk.p, qSrc: S().qSrc };
+      log.push('wsMock=' + JSON.stringify(got) + ' hidden=' + w.document.hidden);
+      w.WebSocket = origWS; A.Crypto.stopStream();
+      if (hiddenDesc) Object.defineProperty(w.document, 'hidden', hiddenDesc);
+      if (!got.wsOn || got.px !== 47010.5) throw new Error('ws stream did not update price');
+    }],
     ['errs', async function () {
       var e = w.__errs || [];
       log.push('pageErrors=' + e.length + ' :: ' + e.slice(0, 8).join(' || '));

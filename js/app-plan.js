@@ -475,6 +475,19 @@ var APP = window.APP || {};
       syncInputs(); renderCalc();
       A.toast('<div class="ti" style="color:var(--cyan)">⌖</div><div><b>入场价已填入 ' + fp(p) + '</b><span>短线止损/目标按 0.8 / 1.8 ATR 给出</span></div>', '', 3200);
     },
+    // WebSocket 秒级现价回调：只做信号判定与止损止盈检查，避免每秒重建方案表
+    tick: function () {
+      if (!$('#view-plan')) return;
+      buildTriggers();
+      if (A.Bot && A.Bot.autoTick) A.Bot.autoTick(triggers);
+      if (A.Bot && A.Bot.tick) A.Bot.tick();
+      var asof = $('#plan-asof'), S = A.Crypto.S;
+      if (asof) { asof.textContent = S.qAt ? '实时 ' + S.qAt + ' UTC+8 · ' + (S.qSrc || '') : '未取得实时数据'; }
+    },
+    selectedSetup: function () {
+      var s = setups.filter(function (x) { return x.id === st.sel; })[0];
+      return s || null;
+    },
     shortRef: function () { return shortRef; },
     state: st,
     calcNow: function () { return calc(); }

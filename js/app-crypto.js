@@ -15,7 +15,7 @@ var APP = window.APP || {};
     k: null, tk: null, pp: null, oi: null,
     fh: null, ls: null, oih: null, tkr: null, fng: null, quotes: null,
     panic: null, panicAt: null, panicSrc: null,
-    qAt: null, qSrc: null, busy: false, timers: [], err: null
+    qAt: null, qSrc: null, wsOn: false, wsSrc: null, busy: false, timers: [], err: null
   };
   A.Crypto = { S: S };
 
@@ -539,10 +539,37 @@ var APP = window.APP || {};
     });
   }
 
+  /* ---------- WebSocket 秒级现价：驱动浮盈与止损止盈判定 ---------- */
+  var stream = null;
+  function stopStream() {
+    if (stream) { try { stream.close(); } catch (e) {} stream = null; }
+    S.wsOn = false; S.wsSrc = null;
+  }
+  function startStream() {
+    stopStream();
+    if (!C || !C.streamPrice || typeof WebSocket === 'undefined') return;
+    stream = C.streamPrice(S.pair, function (tk, src, at) {
+      if (document.hidden) return;
+      var prev = S.tk || {}, next = Object.assign({}, prev, { p: tk.p });
+      ['chg', 'hi', 'lo', 'qvol', 'vwap'].forEach(function (k) { if (tk[k] !== null && tk[k] !== undefined) next[k] = tk[k]; });
+      S.tk = next;
+      S.qAt = C.hm(at); S.qSrc = src; S.wsOn = true; S.wsSrc = src;
+      syncToData();
+      renderHead();
+      // 只跑轻量秒级 tick：自动信号判定 + 止损止盈检查 + 浮盈重绘，不重建中央方案表
+      if (A.Plan && A.Plan.tick) A.Plan.tick();
+    }, function (on, src) {
+      S.wsOn = !!on; S.wsSrc = on ? src : null;
+    });
+  }
+  A.Crypto.startStream = startStream;
+  A.Crypto.stopStream = stopStream;
+
   A.Crypto.setPair = function (t) {
     if (S.pair === t) return;
     S.pair = t; S.k = S.tk = S.pp = S.oi = S.fh = S.ls = S.oih = S.tkr = null;
     C.state.pair = t;
+    startStream();
     renderTerm();
     loadFast().then(function () { return Promise.all([loadDeriv(), loadSlow()]); }).then(renderAll);
   };
@@ -575,8 +602,14 @@ var APP = window.APP || {};
     $$('#tf-bar button').forEach(function (b) { b.addEventListener('click', function () { A.Crypto.setTf(b.dataset.tf); }); });
     var rb = $('#btn-refresh'); if (rb) rb.addEventListener('click', function () { A.Crypto.refresh(true); });
     A.Crypto.refresh(false);
-    // 快节奏：K线/行情 5 秒；衍生品 20 秒；自选与情绪 60 秒
-    S.timers.push(setInterval(function () { if (document.hidden) return; loadFast().then(function () { renderTerm(); if (A.Plan && A.Plan.render) A.Plan.render(); }); }, 5000));
+    startStream();
+    // 快节奏：K线 5 秒；现价由 WebSocket 秒级推送（断线时由 5 秒轮询兜底）；衍生品 20 秒；自选与情绪 60 秒
+    S.timers.push(setInterval(function () {
+      if (document.hidden) return;
+      var jobs = [C.klines(S.pair, S.tf, 120).then(function (r) { C.mark('k', r); if (r.ok) { S.k = r.data; S.err = null; } else S.err = r.err; })];
+      if (!S.wsOn) jobs.push(C.ticker(S.pair).then(function (r) { C.mark('tk', r); if (r.ok) { S.tk = r.data; S.qAt = C.hm(r.at); S.qSrc = r.src; syncToData(); } }));
+      Promise.all(jobs).then(function () { renderTerm(); if (A.Plan && A.Plan.render) A.Plan.render(); });
+    }, 5000));
     S.timers.push(setInterval(function () { if (document.hidden) return; loadDeriv().then(function () { renderHead(); renderDeriv(); renderPanic(); }); }, 20000));
     S.timers.push(setInterval(function () { if (document.hidden) return; loadSlow().then(function () { renderWatch(); renderChain(); renderPanic(); }); }, 60000));
     setInterval(function () { if (document.hidden) return; if ($('#view-deriv') && $('#view-deriv').classList.contains('active')) renderDeriv(); if ($('#view-market') && $('#view-market').classList.contains('active')) renderHead(); }, 1000);

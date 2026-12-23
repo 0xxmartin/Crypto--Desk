@@ -62,6 +62,22 @@ var APP = window.APP || {};
   }
   function atrNow() { return A.Crypto.atr(S().k, 14); }
   function fundingNow() { var p = S().pp; return p && p.funding !== null && p.funding !== undefined ? p.funding : null; }
+  // 按中央所选 A/B/C 方案开仓：保留方案的止损/目标距离（及其 R:R），平移到实际成交价；
+  // 若所选方案方向与本次开仓不一致、或方案价位失效，则返回 null 由 ATR 规则兜底
+  function planLevels(side, px) {
+    var P = A.Plan && A.Plan.selectedSetup ? A.Plan.selectedSetup() : null;
+    if (!P || P.side !== side || !isFinite(P.entry) || !isFinite(P.stop)) return null;
+    var t = isFinite(P.t2) ? P.t2 : P.t1;
+    if (!isFinite(t)) return null;
+    var dS = Math.abs(P.entry - P.stop), dT = Math.abs(t - P.entry);
+    if (!(dS > 0 && dT > 0)) return null;
+    var near = Math.abs(P.entry / px - 1) < 0.005;
+    return {
+      stop: near ? P.stop : (side === 'long' ? px - dS : px + dS),
+      target: near ? t : (side === 'long' ? px + dT : px - dT),
+      tag: P.name
+    };
+  }
 
   /* ---------- 盈亏计算 ---------- */
   // 浮动盈亏（未扣平仓手续费）；dir: long=1 / short=-1
@@ -95,22 +111,28 @@ var APP = window.APP || {};
     var lev = perp ? Math.max(1, Math.min(125, +st.lev || 10)) : 1;
     var notional = amt * lev, qty = notional / px;
     var a = atrNow();
-    // 止损止盈按 ATR 自动给：止损 1.2 ATR、止盈 2.4 ATR（与交易计划口径一致）
+    // 优先按中央所选方案开仓（保留方案 R:R），方向与方案不符或数据失效时按 ATR 兜底：1.2 / 2.4 ATR
+    var plan = planLevels(side, px);
     var stop = null, target = null;
     if (st.autoSLTP) {
-      var dS = a ? a * 1.2 : px * 0.012, dT = a ? a * 2.4 : px * 0.024;
-      stop = side === 'long' ? px - dS : px + dS;
-      target = side === 'long' ? px + dT : px - dT;
+      if (plan) { stop = plan.stop; target = plan.target; }
+      else {
+        var dS = a ? a * 1.2 : px * 0.012, dT = a ? a * 2.4 : px * 0.024;
+        stop = side === 'long' ? px - dS : px + dS;
+        target = side === 'long' ? px + dT : px - dT;
+      }
     }
     var pos = {
       id: 'p' + (st.seq++), pair: pair, side: side, mode: st.mode, entry: px, qty: qty, notional: notional,
       margin: amt, lev: lev, stop: stop, target: target, openAt: Date.now(),
       fundRate: perp ? fundingNow() : null,
+      plan: plan ? plan.tag : null,
       auto: !!autoSig, sig: autoSig || null   // 是否由触发信号自动开仓 + 信号名
     };
     st.positions.push(pos);
     save();
-    A.toast('<div class="ti" style="color:' + (side === 'long' ? 'var(--green)' : 'var(--red)') + '">' + (side === 'long' ? '▲' : '▼') + '</div><div><b>' + (autoSig ? '自动' : '机器人') + (side === 'long' ? '买入' : '卖出') + ' ' + pair + ' @ ' + fp(px) + '</b><span>' + (autoSig ? '信号「' + autoSig + '」· ' : '') + (perp ? '永续 ' + lev + '× · 保证金 ' + fUSD(amt) : '现货 · 投入 ' + fUSD(amt)) + ' · 已开始自动跟踪盈亏</span></div>', '', 3600);
+    var slTxt = (plan ? '按' + plan.tag : '按 ATR 1.2 / 2.4') + (st.autoSLTP ? '' : ' · 未设止损止盈');
+    A.toast('<div class="ti" style="color:' + (side === 'long' ? 'var(--green)' : 'var(--red)') + '">' + (side === 'long' ? '▲' : '▼') + '</div><div><b>' + (autoSig ? '自动' : '机器人') + (side === 'long' ? '买入' : '卖出') + ' ' + pair + ' @ ' + fp(px) + '</b><span>' + (autoSig ? '信号「' + autoSig + '」· ' : '') + (perp ? '永续 ' + lev + '× · 保证金 ' + fUSD(amt) : '现货 · 投入 ' + fUSD(amt)) + ' · ' + slTxt + ' · 已开始跟踪盈亏</span></div>', '', 3600);
     return pos;
   }
   function close(pos, reason) {
@@ -121,7 +143,7 @@ var APP = window.APP || {};
       id: pos.id, pair: pos.pair, side: pos.side, mode: pos.mode, entry: pos.entry, exit: px, qty: pos.qty,
       notional: pos.notional, margin: pos.margin, lev: pos.lev, openAt: pos.openAt, closeAt: now,
       pnl: net, roi: pos.margin ? net / pos.margin * 100 : null, reason: reason || 'manual',
-      stop: pos.stop, target: pos.target, auto: !!pos.auto, sig: pos.sig || null
+      stop: pos.stop, target: pos.target, auto: !!pos.auto, sig: pos.sig || null, plan: pos.plan || null
     };
     st.positions = st.positions.filter(function (x) { return x.id !== pos.id; });
     st.history.unshift(rec);
@@ -151,7 +173,8 @@ var APP = window.APP || {};
     save();
   }
 
-  // 每 5 秒跟随行情调用：检查止损止盈 + 重绘
+  // 跟随行情（WebSocket 秒级 / REST 5 秒兜底）调用：检查止损止盈 + 重绘
+  var lastTickRender = 0;
   function tick() {
     var now = Date.now(), hit = [];
     st.positions.forEach(function (p) {
@@ -160,7 +183,7 @@ var APP = window.APP || {};
       else if (p.target !== null && ((p.side === 'long' && px >= p.target) || (p.side === 'short' && px <= p.target))) hit.push([p, 'target']);
     });
     hit.forEach(function (h) { close(h[0], h[1]); });
-    render();
+    if (hit.length || now - lastTickRender >= 900) { lastTickRender = now; render(); }
   }
 
   /* ---------- 统计 ---------- */
@@ -325,7 +348,8 @@ var APP = window.APP || {};
       '<div class="bot-hist" id="bot-hist-auto"></div>' +
       '</div>' +
       '</div>' +
-      '<div class="bot-note">模拟盘：按实时价成交，不涉及真实资金。上方手动交易与下方机器人交易分账统计、互不混算。' +
+      '<div class="bot-note">模拟盘：按秒级实时价成交，不涉及真实资金。手动交易与机器人交易上下分账、互不混算。' +
+      '开仓优先按中央所选 A/B/C 方案的止损/目标距离成交（保持方案盈亏比），方向不符时按 ATR 1.2 / 2.4 兜底。' +
       '现货口径无杠杆、无资金费；永续口径含杠杆、保证金、强平价与资金费（按当前费率估算，会变动）。' +
       '手续费按单边 ' + (TAKER * 100).toFixed(3) + '% 估算。本页不构成投资建议。</div>';
 
@@ -421,7 +445,7 @@ var APP = window.APP || {};
       }
       return '<div class="bot-row ' + p.side + '" data-id="' + p.id + '">' +
         '<div class="b-main"><span class="b-side ' + (p.side === 'long' ? 'up' : 'down') + '">' + sideTxt + '</span>' +
-        '<b>' + p.pair + '</b><i>' + (perp ? '永续 ' + p.lev + '×' : '现货') + (p.auto ? ' · 信号「' + (p.sig || '') + '」' : '') + '</i></div>' +
+        '<b>' + p.pair + '</b><i>' + (perp ? '永续 ' + p.lev + '×' : '现货') + (p.auto ? ' · 信号「' + (p.sig || '') + '」' : '') + (p.plan ? ' · ' + p.plan : '') + '</i></div>' +
         '<div class="b-cell"><span class="l">入场 → 现价</span><b class="mono">' + fp(p.entry) + ' → ' + (cur ? fp(cur) : '—') + '</b></div>' +
         '<div class="b-cell"><span class="l">数量 / 名义</span><b class="mono">' + p.qty.toFixed(p.qty >= 1 ? 4 : 6) + ' · ' + fUSD(p.notional) + '</b></div>' +
         '<div class="b-cell"><span class="l">止损 / 止盈' + (perp ? ' / 强平' : '') + '</span><b class="mono">' + (p.stop === null ? '未设' : fp(p.stop)) + ' / ' + (p.target === null ? '未设' : fp(p.target)) + (perp ? ' / ' + liqTxt : '') + '</b></div>' +
@@ -467,6 +491,7 @@ var APP = window.APP || {};
     reset: reset,
     stats: stats,
     priceOf: priceOf,
+    planLevels: planLevels,
     netPnl: netPnl,
     save: save,
     autoToggle: autoToggle,

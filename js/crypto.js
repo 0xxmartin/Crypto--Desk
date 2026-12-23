@@ -327,6 +327,116 @@ var CRYPTO = (function () {
     });
   }
 
+  /* ---------- WebSocket 秒级现价推送（多交易所回退、断线重连） ----------
+     只推现价/24h 概览，用于秒级浮盈与止损止盈判定；K 线与因子仍走 REST 分层，
+     避免高频轮询公开 REST 触发 429。任何交易所 WS 不可用时静默降级回 5 秒轮询。 */
+  var WS_SOURCES = [
+    {
+      n: 'Gate·秒级',
+      url: function () { return 'wss://api.gateio.ws/ws/v4/'; },
+      sub: function (P) { return JSON.stringify({ time: Math.floor(Date.now() / 1000), channel: 'spot.tickers', event: 'subscribe', payload: [P.t + '_USDT'] }); },
+      parse: function (j, P) {
+        var d = j && j.result;
+        if (!d || d.currency_pair !== P.t + '_USDT') return null;
+        var p = num(d.last); if (!p) return null;
+        var o = num(d.open_24h);
+        return { p: p, chg: o ? (p / o - 1) * 100 : num(d.change_percentage), hi: num(d.high_24h), lo: num(d.low_24h), qvol: num(d.quote_volume), vwap: null };
+      }
+    },
+    {
+      n: 'Bybit·秒级',
+      url: function () { return 'wss://stream.bybit.com/v5/public/spot'; },
+      sub: function (P) { return JSON.stringify({ op: 'subscribe', args: ['tickers.' + P.t + 'USDT'] }); },
+      parse: function (j, P) {
+        var d = j && j.data;
+        if (!d || (j.topic && j.topic !== 'tickers.' + P.t + 'USDT')) return null;
+        var p = num(d.lastPrice); if (!p) return null;
+        return { p: p, chg: num(d.priceChangePercent), hi: num(d.highPrice24h), lo: num(d.lowPrice24h), qvol: num(d.turnover24h), vwap: null };
+      }
+    },
+    {
+      n: 'OKX·秒级',
+      url: function () { return 'wss://ws.okx.com:443/ws/v5/public'; },
+      sub: function (P) { return JSON.stringify({ op: 'subscribe', args: [{ channel: 'tickers', instId: P.t + '-USDT' }] }); },
+      parse: function (j) {
+        var d = j && j.data && j.data[0]; if (!d) return null;
+        var p = num(d.last), o = num(d.open24h); if (!p) return null;
+        return { p: p, chg: o ? (p / o - 1) * 100 : null, hi: num(d.high24h), lo: num(d.low24h), qvol: num(d.volCcy24h), vwap: null };
+      }
+    },
+    {
+      n: '币安·秒级',
+      url: function (P) { return 'wss://stream.binance.com:9443/ws/' + P.t.toLowerCase() + 'usdt@ticker'; },
+      sub: null,
+      parse: function (j) {
+        var p = num(j.c); if (!p) return null;
+        return { p: p, chg: num(j.P), hi: num(j.h), lo: num(j.l), qvol: num(j.q), vwap: null };
+      }
+    }
+  ];
+
+  function streamPrice(pair, onTick, onState) {
+    var stopped = false, ws = null, idx = 0, retry = null, openTm = null, idleTm = null, lastAt = 0, activeSrc = null;
+    var P = pairOf(pair);
+    function clear() {
+      if (retry) { clearTimeout(retry); retry = null; }
+      if (openTm) { clearTimeout(openTm); openTm = null; }
+      if (idleTm) { clearTimeout(idleTm); idleTm = null; }
+      if (ws) { try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
+    }
+    function armIdle() {
+      if (idleTm) clearTimeout(idleTm);
+      idleTm = setTimeout(function () { next(); }, 25000);
+    }
+    function next() {
+      if (stopped) return;
+      var wasActive = activeSrc;
+      activeSrc = null;
+      clear();
+      if (wasActive && onState) onState(false, null);
+      if (typeof document !== 'undefined' && document.hidden) { retry = setTimeout(next, 5000); return; }
+      if (idx >= WS_SOURCES.length) {
+        if (onState) onState(false, null);
+        idx = 0;
+        retry = setTimeout(next, 30000);
+        return;
+      }
+      var s = WS_SOURCES[idx++];
+      try { ws = new WebSocket(s.url(P)); }
+      catch (e) { retry = setTimeout(next, 800); return; }
+      var cur = ws;
+      openTm = setTimeout(function () { if (ws === cur) next(); }, 8000);
+      cur.onopen = function () {
+        if (stopped || ws !== cur) return;
+        if (openTm) { clearTimeout(openTm); openTm = null; }
+        try { if (s.sub) cur.send(s.sub(P)); } catch (e) { next(); return; }
+        armIdle();
+      };
+      cur.onmessage = function (ev) {
+        if (stopped || ws !== cur) return;
+        var j; try { j = JSON.parse(ev.data); } catch (e) { return; }
+        var d = s.parse(j, P);
+        if (!d) return;
+        var t = now();
+        if (lastAt && t - lastAt < 400) return;  // 节流到最多约 2.5 次/秒
+        lastAt = t;
+        var first = !activeSrc;
+        activeSrc = s.n;
+        armIdle();
+        if (first && onState) onState(true, s.n);
+        if (onTick) onTick(d, s.n, t);
+      };
+      cur.onerror = function () { if (ws === cur) next(); };
+      cur.onclose = function () { if (ws === cur) next(); };
+    }
+    next();
+    return {
+      close: function () { stopped = true; clear(); },
+      active: function () { return !!activeSrc; },
+      src: function () { return activeSrc; }
+    };
+  }
+
   /* ---------- 状态登记（供 UI 显示时效） ---------- */
   function mark(name, res) {
     state.feeds[name] = { ok: !!(res && res.ok), src: res && res.src || null, at: res && res.at || null, cached: !!(res && res.cached), err: res && res.err || null };
@@ -348,6 +458,6 @@ var CRYPTO = (function () {
     perp: perp, openInterest: openInterest, fundingHistory: fundingHistory,
     longShort: longShort, oiHistory: oiHistory, takerRatio: takerRatio, fearGreed: fearGreed,
     deriv: deriv, panic: panic, airdrop: airdrop,
-    mark: mark, feed: feed, cacheGet: cacheGet
+    mark: mark, feed: feed, cacheGet: cacheGet, streamPrice: streamPrice
   };
 })();
