@@ -110,13 +110,17 @@
       log.push('perpPos=' + txt('#bot-pos', 300));
       click('#bot-closeall'); await wait(300);
       log.push('afterCloseAll pos=' + qa('#bot-pos .bot-row').length + ' hist=' + qa('#bot-hist .bot-hrow').length);
-      click('#bot-mode button[data-v="spot"]'); await wait(150);
+      // 恢复默认 100U / 10× 永续口径，供后续自动盘断言
+      A.Bot.state.mode = 'perp'; A.Bot.state.amount = 100; A.Bot.state.lev = 10; A.Bot.save(); await wait(150);
       A.Bot.reset(); await wait(200);
     }],
     ['autobot', async function () {
       // 自动交易：信号事件 → 自动开仓；反向信号 → 自动离场；日志与战绩可见
       A.go('plan'); await wait(500);
       if (!A.Bot || !A.Bot.autoTick) throw new Error('no A.Bot.autoTick');
+      var bs = A.Bot.state;
+      log.push('botCfg=' + bs.mode + '/' + bs.amount + '/' + bs.lev + '/' + bs.cfgVer + ' autoCfg=' + txt('#bot-auto-cfg', 60));
+      if (bs.mode !== 'perp' || bs.amount !== 100 || bs.lev !== 10 || bs.cfgVer !== 2) throw new Error('default bot config mismatch');
       A.Bot.reset(); A.Bot.autoToggle(true); await wait(200);
       // 首轮：只建立监听基线，不动作
       A.Bot.autoTick([{ name: '突破确认', state: 'off' }]);
@@ -124,9 +128,10 @@
       // 第二轮：突破确认 off→live → 自动开多
       A.Bot.autoTick([{ name: '突破确认', state: 'live' }]);
       await wait(300);
-      var opened = A.Bot.state.positions.filter(function (p) { return p.auto && p.side === 'long'; }).length;
-      log.push('autoOpen=' + opened + ' posTag=' + txt('#bot-pos', 200));
-      if (!opened) throw new Error('auto open failed');
+      var ap = A.Bot.state.positions.filter(function (p) { return p.auto && p.side === 'long'; })[0];
+      log.push('autoOpen=' + (ap ? 1 : 0) + ' size=' + (ap ? [ap.mode, ap.margin, ap.lev, ap.notional].join('/') : 'none') + ' posTag=' + txt('#bot-pos', 200));
+      if (!ap) throw new Error('auto open failed');
+      if (ap.margin !== 100 || ap.lev !== 10 || Math.abs(ap.notional - 1000) > 0.001) throw new Error('auto open size mismatch');
       // 第三轮：突破确认消失、破位下行 live → 平掉多单（reason=signal）
       A.Bot.autoTick([{ name: '突破确认', state: 'off' }, { name: '破位下行', state: 'live' }]);
       await wait(300);

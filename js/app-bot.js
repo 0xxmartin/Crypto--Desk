@@ -21,9 +21,10 @@ var APP = window.APP || {};
   var MAX_HIST = 60;       // 历史最多保留条数
 
   var st = {
-    mode: 'spot',          // spot | perp
-    amount: 1000,          // 单笔投入（现货=买入金额；永续=保证金）
-    lev: 10,               // 永续杠杆
+    mode: 'perp',          // spot | perp（默认永续，支持 10× 杠杆）
+    amount: 100,           // 单笔投入（现货=买入金额；永续=保证金），默认 100U
+    lev: 10,               // 永续杠杆，默认 10×
+    cfgVer: 2,             // 配置版本：用于把浏览器里保存的旧参数一次性升级到 100U / 10×
     autoSLTP: true,        // 开仓即带止损止盈
     auto: { on: false, cooldownMin: 10, log: [] },  // 自动交易：开关 / 两次自动开仓最小间隔 / 事件日志
     positions: [],         // 当前持仓（左列=手动，右列=自动，按 p.auto 分账）
@@ -37,11 +38,13 @@ var APP = window.APP || {};
       var raw = localStorage.getItem(KEY); if (!raw) return;
       var o = JSON.parse(raw);
       if (!o || typeof o !== 'object') return;
-      ['mode', 'amount', 'lev', 'autoSLTP', 'auto', 'positions', 'history', 'seq'].forEach(function (k) { if (o[k] !== undefined) st[k] = o[k]; });
+      ['mode', 'amount', 'lev', 'autoSLTP', 'auto', 'positions', 'history', 'seq', 'cfgVer'].forEach(function (k) { if (o[k] !== undefined) st[k] = o[k]; });
       if (!Array.isArray(st.positions)) st.positions = [];
       if (!Array.isArray(st.history)) st.history = [];
       if (!st.auto || typeof st.auto !== 'object') st.auto = { on: false, cooldownMin: 10, log: [] };
       if (!Array.isArray(st.auto.log)) st.auto.log = [];
+      // 旧配置迁移：只升级一次开仓参数，不动持仓/历史/自动交易开关；之后用户自行修改不再覆盖
+      if (st.cfgVer !== 2) { st.mode = 'perp'; st.amount = 100; st.lev = 10; st.cfgVer = 2; save(); }
     } catch (e) { /* 解析失败就用默认值 */ }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 隐私模式等写入失败时忽略 */ } }
@@ -310,7 +313,7 @@ var APP = window.APP || {};
       '<div class="bot-col-h">手动交易<span>自己点击开平仓 · 独立统计</span></div>' +
       '<div class="bot-head">' +
       '<div class="seg" id="bot-mode"><button data-v="spot">现货</button><button data-v="perp">永续</button></div>' +
-      '<label>单笔投入 <span>$</span><input id="bot-amt" type="number" min="10" step="100" value="' + st.amount + '"></label>' +
+      '<label>单笔投入 <span>$</span><input id="bot-amt" type="number" min="10" step="10" value="' + st.amount + '"></label>' +
       '<label id="bot-lev-wrap">杠杆 <input id="bot-lev" type="number" min="1" max="125" step="1" value="' + st.lev + '"><span>×</span></label>' +
       '<label class="bot-chk"><input id="bot-auto" type="checkbox"' + (st.autoSLTP ? ' checked' : '') + '>自动止损止盈</label>' +
       '</div>' +
@@ -332,7 +335,7 @@ var APP = window.APP || {};
       '<div class="bot-auto">' +
       '<button class="btn sm bot-autobtn" id="bot-auto-sw">自动交易</button>' +
       '<label>冷却 <input id="bot-auto-cd" type="number" min="0" step="5" value="' + (st.auto.cooldownMin === undefined ? 10 : st.auto.cooldownMin) + '"><span>分</span></label>' +
-      '<span class="bot-auto-desc">超卖反弹 / 突破确认 / 主动买盘 → 自动买入；破位下行 / 多头拥挤 → 自动卖出；持仓遇反向信号自动离场。仅模拟盘。</span>' +
+      '<span class="bot-auto-desc"><b id="bot-auto-cfg"></b>超卖反弹 / 突破确认 / 主动买盘 → 自动买入；破位下行 / 多头拥挤 → 自动卖出；持仓遇反向信号自动离场。仅模拟盘。</span>' +
       '</div>' +
       '<div class="bot-act">' +
       '<button class="btn sm" id="bot-closeall-auto">全部平仓（自动盘）</button>' +
@@ -378,6 +381,8 @@ var APP = window.APP || {};
     var s = S(), now = Date.now(), stat = stats();
     var px = priceOf(s.pair);
     syncControls();
+    var cfg = $('#bot-auto-cfg');
+    if (cfg) cfg.textContent = '每笔 ' + fUSD(Math.max(10, +st.amount || 100)) + (st.mode === 'perp' ? ' · ' + Math.max(1, Math.min(125, +st.lev || 10)) + '× 永续' : ' 现货') + '；';
     var bp = $('#bot-pair');
     if (bp) bp.innerHTML = s.pair + '/USDT · 现价 <b class="mono">' + (px ? fp(px) : '—') + '</b>' + (s.qAt ? ' · ' + s.qAt : '');
 
