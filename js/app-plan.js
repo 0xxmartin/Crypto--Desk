@@ -413,7 +413,7 @@ var APP = window.APP || {};
     hR += '<div class="short-note">短线参考由 RSI、EMA9/21、24h 区间位置、资金费率、多空比、主动买卖比、情绪共 7 个因子加权得出；' +
       '止损/目标按 ATR 的 0.8 / 1.2 / 1.8 倍给出，预期持仓为估算值。评分绝对值低于 0.18 判为观望。' +
       (r.srcNote ? '（本次 K 线暂缺，部分读数取自' + CH.esc(r.srcNote) + '）' : '') +
-      '点「买入 / 卖出」由虚拟机器人按实时价模拟开仓并自动跟踪盈亏。以上为实时数据推导，不构成投资建议。</div>';
+      '</div>';
     el.innerHTML = '<div class="short-cols"><div class="short-col">' + hL + '</div><div class="short-col r">' + hR + '</div></div>' + hVerdict + hLevels;
     var actBtn = $('#short-act');
     if (actBtn && A.Bot) actBtn.addEventListener('click', function () { A.Bot.open(v.btnSide); });
