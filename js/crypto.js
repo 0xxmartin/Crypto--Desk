@@ -480,6 +480,45 @@ var CRYPTO = (function () {
     return streamPrices([pair], function (p, tk, src, at) { if (p === pair) onTick(tk, src, at); }, onState);
   }
 
+  /* ---------- 套利监控快照（现货多所盘口 + 永续标记价/资金费率，纯只读公开接口） ---------- */
+  function arbSnapshot(pair) {
+    var P = pairOf(pair), T = P.t + '_USDT', sym = P.t + 'USDT', inst = P.t + '-USDT';
+    var SPOT = [
+      { n: 'Gate', u: 'https://api.gateio.ws/api/v4/spot/tickers?currency_pair=' + T,
+        p: function (j) { var d = Array.isArray(j) && j[0]; if (!d) return null; var b = num(d.highest_bid), a = num(d.lowest_ask); return b && a ? { bid: b, ask: a, last: num(d.last) } : null; } },
+      { n: 'OKX', u: 'https://www.okx.com/api/v5/market/ticker?instId=' + inst,
+        p: function (j) { var d = j && j.data && j.data[0]; if (!d) return null; var b = num(d.bidPx), a = num(d.askPx); return b && a ? { bid: b, ask: a, last: num(d.last) } : null; } },
+      { n: 'Bybit', u: 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=' + sym,
+        p: function (j) { var d = j && j.result && j.result.list && j.result.list[0]; if (!d) return null; var b = num(d.bid1Price), a = num(d.ask1Price); return b && a ? { bid: b, ask: a, last: num(d.lastPrice) } : null; } },
+      { n: '币安', u: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=' + sym,
+        p: function (j) { var b = num(j.bidPrice), a = num(j.askPrice); return b && a ? { bid: b, ask: a, last: null } : null; } }
+    ];
+    var PERP = [
+      { n: 'Gate永续', u: 'https://api.gateio.ws/api/v4/futures/usdt/contracts/' + T,
+        p: function (j) { var m = num(j.mark_price); if (!m) return null; return { mark: m, index: num(j.index_price), funding: num(j.funding_rate), nextFunding: j.funding_next_apply ? +j.funding_next_apply * 1000 : null }; } },
+      { n: 'OKX永续', u: 'https://www.okx.com/api/v5/public/funding-rate?instId=' + inst + '-SWAP',
+        p: function (j) { var d = j && j.data && j.data[0]; if (!d) return null; return { mark: null, index: null, funding: num(d.fundingRate), nextFunding: +d.fundingTime || null }; } }
+    ];
+    function one(s) {
+      return get(s.u, 6000).then(function (j) { var d = s.p(j); return d ? { n: s.n, d: d } : null; }).catch(function () { return null; });
+    }
+    return Promise.all(SPOT.map(one).concat(PERP.map(one))).then(function (rs) {
+      var spot = {}, perp = null;
+      rs.forEach(function (r) {
+        if (!r) return;
+        if (r.n === 'Gate永续' || r.n === 'OKX永续') { if (!perp || (r.d.mark && !perp.mark)) perp = Object.assign({ n: r.n }, r.d); }
+        else spot[r.n] = r.d;
+      });
+      var buy = null, sell = null;
+      Object.keys(spot).forEach(function (n) {
+        if (!buy || spot[n].ask < buy.ask) buy = { n: n, p: spot[n].ask };
+        if (!sell || spot[n].bid > sell.bid) sell = { n: n, p: spot[n].bid };
+      });
+      var grossPct = buy && sell && buy.p > 0 ? (sell.p - buy.p) / buy.p * 100 : null;
+      return { ok: true, at: now(), pair: pair, spot: spot, perp: perp, buy: buy, sell: sell, grossPct: grossPct };
+    });
+  }
+
   /* ---------- 状态登记（供 UI 显示时效） ---------- */
   function mark(name, res) {
     state.feeds[name] = { ok: !!(res && res.ok), src: res && res.src || null, at: res && res.at || null, cached: !!(res && res.cached), err: res && res.err || null };
@@ -501,6 +540,7 @@ var CRYPTO = (function () {
     perp: perp, openInterest: openInterest, fundingHistory: fundingHistory,
     longShort: longShort, oiHistory: oiHistory, takerRatio: takerRatio, fearGreed: fearGreed,
     deriv: deriv, panic: panic, airdrop: airdrop,
-    mark: mark, feed: feed, cacheGet: cacheGet, streamPrices: streamPrices, streamPrice: streamPrice
+    mark: mark, feed: feed, cacheGet: cacheGet, streamPrices: streamPrices, streamPrice: streamPrice,
+    arbSnapshot: arbSnapshot
   };
 })();

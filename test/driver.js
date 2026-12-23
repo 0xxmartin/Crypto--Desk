@@ -298,6 +298,55 @@
       if (hiddenDesc) Object.defineProperty(w.document, 'hidden', hiddenDesc);
       if (r1.retry < 1 || r2.conns <= r1.conns) throw new Error('ws backoff auto retry did not happen');
     }],
+    ['arb', async function () {
+      // 套利监控 + 第三本模拟盘：指标拆解、双腿开平、资金费按真实费率结算、与手动/机器人盘分账
+      A.go('arb'); await wait(250);
+      if (!A.Arb || !C.arbSnapshot) throw new Error('no arb module');
+      var origFH = C.fundingHistory;
+      try {
+        var snap = {
+          ok: true, at: Date.now(), pair: 'BTC',
+          spot: {
+            Gate: { bid: 47197.1, ask: 47197.2, last: 47197.1 },
+            OKX: { bid: 47229.6, ask: 47229.7, last: 47229.1 },
+            Bybit: { bid: 47226.0, ask: 47226.1, last: 47226.1 }
+          },
+          perp: { n: 'Gate永续', mark: 47185.9, index: 47194, funding: 0.0001, nextFunding: Date.now() + 3600000 },
+          buy: { n: 'Gate', p: 47197.2 }, sell: { n: 'OKX', p: 47229.6 },
+          grossPct: (47229.6 - 47197.2) / 47197.2 * 100
+        };
+        A.Arb.state.snap = snap;
+        A.Arb.state.cfg.taker = 0.0005; A.Arb.state.cfg.slip = 0.0002; A.Arb.state.cfg.withdrawUsd = 9;
+        A.Arb.render();
+        var m = A.Arb.metrics(snap);
+        log.push('arbCards=' + qa('#arb-monitor .arb-mcard').length + ' ex=' + qa('#arb-detail .arb-ex').length +
+          ' carryAnn=' + m.netCarryAnn.toFixed(2) + ' be=' + m.breakevenDays.toFixed(1) +
+          ' crossNet=' + m.crossNetPct.toFixed(3) + ' monitor=' + txt('#arb-monitor', 120));
+        if (qa('#arb-monitor .arb-mcard').length !== 3 || qa('#arb-detail .arb-ex').length !== 3) throw new Error('arb cards missing');
+        if (Math.abs(m.fundingAnn - 10.95) > 0.01 || Math.abs(m.roundPct - 0.28) > 0.001) throw new Error('arb metrics wrong');
+        if (Math.abs(m.crossNetPct - (-0.0904)) > 0.002) throw new Error('arb cross spread cost wrong');
+        // 开仓：买现 + 空期，名义 100U × 10× = 1000U
+        A.Arb.reset();
+        var botPos = A.Bot.state.positions.length, botHist = A.Bot.state.history.length;
+        var p = A.Arb.open();
+        if (!p || p.notional !== 1000 || p.spotSrc !== 'Gate' || p.openSpot !== 47197.2 || p.openPerp !== 47185.9) throw new Error('arb open legs wrong');
+        // 模拟一次 8h 真实费率结算（0.02% → 0.2U）
+        p.fundingAt = Date.now() - 28800000;
+        C.fundingHistory = function () { return Promise.resolve({ ok: true, src: 'mock', data: [{ t: Date.now() - 1000, r: 0.0002 }] }); };
+        await A.Arb.settleFunding();
+        if (Math.abs(p.fundingAcc - 0.2) > 1e-6 || p.feeLog.length !== 1) throw new Error('arb funding settle wrong');
+        // 平仓：收益拆解必须闭合；不与手动/机器人盘混算
+        var rec = A.Arb.close(p.id);
+        var sum = rec.legSpot + rec.legPerp + rec.fund - rec.fee - rec.slip - rec.withdraw;
+        log.push('arbOpen=' + p.spotSrc + '/' + p.perpSrc + '/' + p.notional + ' fund=' + p.fundingAcc.toFixed(2) +
+          ' closePnl=' + rec.pnl.toFixed(3) + ' sum=' + sum.toFixed(3) + ' hist=' + qa('#arb-sim .arb-hrow').length +
+          ' botUnchanged=' + (A.Bot.state.positions.length === botPos && A.Bot.state.history.length === botHist));
+        if (Math.abs(rec.pnl - sum) > 1e-6) throw new Error('arb pnl breakdown mismatch');
+        if (A.Bot.state.positions.length !== botPos || A.Bot.state.history.length !== botHist) throw new Error('arb leaked into bot state');
+        if (!qa('#arb-sim .arb-hrow').length) throw new Error('arb history not rendered');
+        A.Arb.reset();
+      } finally { C.fundingHistory = origFH; }
+    }],
     ['errs', async function () {
       var e = w.__errs || [];
       log.push('pageErrors=' + e.length + ' :: ' + e.slice(0, 8).join(' || '));

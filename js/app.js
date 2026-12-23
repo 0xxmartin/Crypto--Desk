@@ -109,7 +109,7 @@ var APP = window.APP || {};
   };
 
   /* ---------- navigation ---------- */
-  var VIEWS = ['market', 'deriv', 'chain', 'airdrop', 'plan', 'call', 'model', 'outputs', 'settings'];
+  var VIEWS = ['market', 'deriv', 'chain', 'airdrop', 'plan', 'arb', 'call', 'model', 'outputs', 'settings'];
   A.go = function (view) {
     if (VIEWS.indexOf(view) < 0) view = 'market';
     S.view = view;
@@ -127,6 +127,7 @@ var APP = window.APP || {};
     if (view === 'chain' && A.Crypto) A.Crypto.renderChain();
     if (view === 'airdrop' && A.Airdrop) A.Airdrop.render();
     if (view === 'plan' && A.Plan) A.Plan.render();
+    if (view === 'arb' && A.Arb) { A.Arb.render(); A.Arb.refresh(); }
     if (view === 'model') { if (S.modelTab === 'overview') A.Model.renderCharts(); else A.Excel.render(true); }
     if (view === 'outputs') A.Outputs.render();
     if (view === 'call') A.sizeLinks();

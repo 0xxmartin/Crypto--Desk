@@ -50,6 +50,7 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
         <button data-view="chain">链上·资讯<span class="dot" id="dot-chain"></span></button>
         <button data-view="airdrop">空投</button>
         <button data-view="plan">交易计划</button>
+        <button data-view="arb">套利</button>
         <button data-view="call">观点</button>
         <button data-view="model">估值</button>
         <button data-view="outputs">产出<span class="dot" id="dot-outputs"></span></button>
@@ -210,6 +211,21 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
             <div class="card">
               <div class="card-h"><span class="t">虚拟交易机器人 · 模拟盘</span><span class="s" id="bot-pair">—</span></div>
               <div class="trade-plan"><div class="bot" id="plan-bot"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 套利监控与第三本模拟盘 -->
+        <section class="view" id="view-arb">
+          <div class="arb-monitor" id="arb-monitor"></div>
+          <div class="arb-body">
+            <div class="card" id="arb-detail-card">
+              <div class="card-h"><span class="t">套利机会 · 成本拆解</span><span class="s" id="arb-asof">—</span></div>
+              <div class="arb-detail" id="arb-detail"></div>
+            </div>
+            <div class="card" id="arb-sim-card">
+              <div class="card-h"><span class="t">套利模拟盘 · 第三本账</span><span class="s" id="arb-sim-balance">—</span></div>
+              <div class="arb-sim" id="arb-sim"></div>
             </div>
           </div>
         </section>
@@ -416,6 +432,7 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
 <script src="js/app-airdrop.js"></script>
 <script src="js/app-plan.js"></script>
 <script src="js/app-bot.js"></script>
+<script src="js/app-arb.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
