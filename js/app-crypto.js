@@ -15,9 +15,15 @@ var APP = window.APP || {};
     k: null, tk: null, pp: null, oi: null,
     fh: null, ls: null, oih: null, tkr: null, fng: null, quotes: null,
     panic: null, panicAt: null, panicSrc: null,
-    qAt: null, qSrc: null, wsOn: false, wsSrc: null, busy: false, timers: [], err: null
+    qAt: null, qSrc: null, wsOn: false, wsSrc: null, wsRetry: 0, wsRetryMs: 0, busy: false, timers: [], err: null
   };
-  A.Crypto = { S: S };
+  // 秒级推送连接状态：让「自动重连中」可见，无需用户手动重拉
+  function wsTag() {
+    if (S.wsOn) return ' · 秒级在线';
+    if (S.wsRetry) return ' · 自动重连中(第' + S.wsRetry + '次)';
+    return '';
+  }
+  A.Crypto = { S: S, wsTag: wsTag };
 
   /* ---------- 格式化 ---------- */
   function dec(p) { p = Math.abs(p || 0); return p >= 1000 ? 1 : p >= 10 ? 2 : p >= 1 ? 3 : p >= 0.01 ? 5 : 7; }
@@ -543,7 +549,7 @@ var APP = window.APP || {};
   var stream = null;
   function stopStream() {
     if (stream) { try { stream.close(); } catch (e) {} stream = null; }
-    S.wsOn = false; S.wsSrc = null;
+    S.wsOn = false; S.wsSrc = null; S.wsRetry = 0; S.wsRetryMs = 0;
   }
   function startStream() {
     stopStream();
@@ -553,13 +559,16 @@ var APP = window.APP || {};
       var prev = S.tk || {}, next = Object.assign({}, prev, { p: tk.p });
       ['chg', 'hi', 'lo', 'qvol', 'vwap'].forEach(function (k) { if (tk[k] !== null && tk[k] !== undefined) next[k] = tk[k]; });
       S.tk = next;
-      S.qAt = C.hm(at); S.qSrc = src; S.wsOn = true; S.wsSrc = src;
+      S.qAt = C.hm(at); S.qSrc = src; S.wsOn = true; S.wsSrc = src; S.wsRetry = 0; S.wsRetryMs = 0;
       syncToData();
       renderHead();
       // 只跑轻量秒级 tick：自动信号判定 + 止损止盈检查 + 浮盈重绘，不重建中央方案表
       if (A.Plan && A.Plan.tick) A.Plan.tick();
-    }, function (on, src) {
+    }, function (on, src, info) {
       S.wsOn = !!on; S.wsSrc = on ? src : null;
+      S.wsRetry = on ? 0 : (info ? info.attempt : 0);
+      S.wsRetryMs = on ? 0 : (info ? info.retryMs : 0);
+      if (A.Plan && A.Plan.tick) A.Plan.tick();
     });
   }
   A.Crypto.startStream = startStream;
@@ -581,6 +590,7 @@ var APP = window.APP || {};
     C.klines(S.pair, S.tf, 120).then(function (r) { C.mark('k', r); if (r.ok) { S.k = r.data; S.err = null; } else S.err = r.err; renderAll(); });
   };
   A.Crypto.refresh = function (manual) {
+    if (manual && !S.wsOn) startStream();   // 手动刷新时顺带立即重连秒级推送（平时自动重试，无需手动）
     if (S.busy) return;
     S.busy = true;
     var btn = $('#btn-refresh'); if (btn) { btn.disabled = true; btn.textContent = '↻ 拉取中'; }

@@ -229,21 +229,23 @@
       log.push('openPlan=' + (pos ? pos.plan : 'none') + ' sl=' + (pos ? pos.stop : 0) + ' tp=' + (pos ? pos.target : 0) + ' row=' + txt('#bot-pos', 160));
       if (!pos || pos.plan !== c.name) throw new Error('open did not follow selected setup');
       A.Bot.reset(); await wait(150);
-      // 用模拟 WebSocket 验证「秒级推送 → 现价更新 → 止损止盈判定」链路，不依赖浏览器外网
+      // 用模拟 WebSocket 验证「秒级推送 → 断线自动重连 → 现价更新」链路，不依赖浏览器外网
       var origWS = w.WebSocket, hiddenDesc = Object.getOwnPropertyDescriptor(w.document, 'hidden');
+      var conns = 0;
       function MockWS(url) {
         this.url = url; this.onopen = this.onmessage = this.onerror = this.onclose = null;
-        var self = this;
+        var self = this, n = ++conns, price = n === 1 ? '47010.5' : '47088.8';
         setTimeout(function () {
           if (self.onopen) self.onopen();
           setTimeout(function () {
             var d;
-            if (url.indexOf('gateio') >= 0) d = { channel: 'spot.tickers', event: 'update', result: { currency_pair: 'BTC_USDT', last: '47010.5', change_percentage: '2.5', high_24h: '49500', low_24h: '44600', quote_volume: '1000000' } };
-            else if (url.indexOf('bybit') >= 0) d = { topic: 'tickers.BTCUSDT', data: { symbol: 'BTCUSDT', lastPrice: '47010.5', priceChangePercent: '2.5', highPrice24h: '49500', lowPrice24h: '44600', turnover24h: '1000000' } };
-            else if (url.indexOf('okx') >= 0) d = { arg: { channel: 'tickers', instId: 'BTC-USDT' }, data: [{ last: '47010.5', open24h: '45864', high24h: '49500', low24h: '44600', volCcy24h: '1000000' }] };
-            else d = { c: '47010.5', P: '2.5', h: '49500', l: '44600', q: '1000000' };
+            if (url.indexOf('gateio') >= 0) d = { channel: 'spot.tickers', event: 'update', result: { currency_pair: 'BTC_USDT', last: price, change_percentage: '2.5', high_24h: '49500', low_24h: '44600', quote_volume: '1000000' } };
+            else if (url.indexOf('bybit') >= 0) d = { topic: 'tickers.BTCUSDT', data: { symbol: 'BTCUSDT', lastPrice: price, priceChangePercent: '2.5', highPrice24h: '49500', lowPrice24h: '44600', turnover24h: '1000000' } };
+            else if (url.indexOf('okx') >= 0) d = { arg: { channel: 'tickers', instId: 'BTC-USDT' }, data: [{ last: price, open24h: '45864', high24h: '49500', low24h: '44600', volCcy24h: '1000000' }] };
+            else d = { c: price, P: '2.5', h: '49500', l: '44600', q: '1000000' };
             if (self.onmessage) self.onmessage({ data: JSON.stringify(d) });
-          }, 50);
+            if (n === 1) setTimeout(function () { if (self.onerror) self.onerror(); }, 40);  // 首连后模拟断线
+          }, 40);
         }, 20);
       }
       MockWS.prototype.send = function () {};
@@ -251,12 +253,30 @@
       try { Object.defineProperty(w.document, 'hidden', { value: false, configurable: true }); } catch (e) {}
       w.WebSocket = MockWS;
       A.Crypto.stopStream(); A.Crypto.startStream();
-      await wait(350);
-      var got = { wsOn: S().wsOn, wsSrc: S().wsSrc, px: S().tk && S().tk.p, qSrc: S().qSrc };
+      await wait(1200);
+      var got = { conns: conns, wsOn: S().wsOn, wsSrc: S().wsSrc, px: S().tk && S().tk.p, qSrc: S().qSrc, retry: S().wsRetry };
       log.push('wsMock=' + JSON.stringify(got) + ' hidden=' + w.document.hidden);
-      w.WebSocket = origWS; A.Crypto.stopStream();
+      if (!got.wsOn || got.px !== 47088.8 || got.conns < 2 || got.retry !== 0) throw new Error('ws auto reconnect failed');
+      // 全源失败后应按退避自动重试，不需要手动点刷新
+      var failConns = 0;
+      function FailWS() {
+        this.onopen = this.onmessage = this.onerror = this.onclose = null;
+        failConns++;
+        var self = this;
+        setTimeout(function () { if (self.onerror) self.onerror(); }, 10);
+      }
+      FailWS.prototype.send = function () {};
+      FailWS.prototype.close = function () {};
+      w.WebSocket = FailWS;
+      A.Crypto.stopStream(); A.Crypto.startStream();
+      await wait(2800);
+      var r1 = { retry: S().wsRetry, conns: failConns, tag: txt('#plan-asof', 90) };
+      await wait(3600);
+      var r2 = { retry: S().wsRetry, conns: failConns, tag: txt('#plan-asof', 90) };
+      log.push('wsBackoff r1=' + JSON.stringify(r1) + ' r2=' + JSON.stringify(r2));
+      w.WebSocket = origWS; A.Crypto.stopStream(); A.Crypto.startStream(); await wait(150);
       if (hiddenDesc) Object.defineProperty(w.document, 'hidden', hiddenDesc);
-      if (!got.wsOn || got.px !== 47010.5) throw new Error('ws stream did not update price');
+      if (r1.retry < 1 || r2.conns <= r1.conns) throw new Error('ws backoff auto retry did not happen');
     }],
     ['errs', async function () {
       var e = w.__errs || [];

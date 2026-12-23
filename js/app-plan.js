@@ -462,7 +462,7 @@ var APP = window.APP || {};
       // 虚拟机器人跟随行情 tick：检查止损止盈 + 重绘持仓盈亏
       if (A.Bot && A.Bot.tick) A.Bot.tick();
       var asof = $('#plan-asof');
-      if (asof) { asof.textContent = S.qAt ? '实时 ' + S.qAt + ' UTC+8 · ' + (S.qSrc || '') : '未取得实时数据'; }
+      if (asof) { asof.textContent = S.qAt ? '实时 ' + S.qAt + ' UTC+8 · ' + (S.qSrc || '') + (A.Crypto.wsTag ? A.Crypto.wsTag() : '') : '未取得实时数据'; }
     },
     setEntry: function (p) {
       if (!p || !isFinite(p)) return;
@@ -482,7 +482,7 @@ var APP = window.APP || {};
       if (A.Bot && A.Bot.autoTick) A.Bot.autoTick(triggers);
       if (A.Bot && A.Bot.tick) A.Bot.tick();
       var asof = $('#plan-asof'), S = A.Crypto.S;
-      if (asof) { asof.textContent = S.qAt ? '实时 ' + S.qAt + ' UTC+8 · ' + (S.qSrc || '') : '未取得实时数据'; }
+      if (asof) { asof.textContent = S.qAt ? '实时 ' + S.qAt + ' UTC+8 · ' + (S.qSrc || '') + (A.Crypto.wsTag ? A.Crypto.wsTag() : '') : '未取得实时数据'; }
     },
     selectedSetup: function () {
       var s = setups.filter(function (x) { return x.id === st.sel; })[0];

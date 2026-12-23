@@ -375,8 +375,14 @@ var CRYPTO = (function () {
     }
   ];
 
+  // 全源失败后的指数退避自动重试，无需手动重拉；连上并收到有效行情后清零
+  var WS_BACKOFF = [3000, 6000, 12000, 24000, 30000];
+  var WS_IDLE_MS = 15000;      // 15 秒无有效行情视为断线，主动重连
+  var WS_FAIL_GAP = 600;       // 单源失败到下一个源的间隔，避免瞬间打穿所有源
+
   function streamPrice(pair, onTick, onState) {
     var stopped = false, ws = null, idx = 0, retry = null, openTm = null, idleTm = null, lastAt = 0, activeSrc = null;
+    var attempt = 0, retryMs = 0;
     var P = pairOf(pair);
     function clear() {
       if (retry) { clearTimeout(retry); retry = null; }
@@ -384,32 +390,42 @@ var CRYPTO = (function () {
       if (idleTm) { clearTimeout(idleTm); idleTm = null; }
       if (ws) { try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
     }
+    function schedule(fn, ms) {
+      if (retry) clearTimeout(retry);
+      retry = setTimeout(fn, ms);
+    }
+    function emitState(on, src, wait) {
+      if (onState) onState(on, src, { attempt: attempt, retryMs: wait || 0 });
+    }
     function armIdle() {
       if (idleTm) clearTimeout(idleTm);
-      idleTm = setTimeout(function () { next(); }, 25000);
+      idleTm = setTimeout(function () { next(); }, WS_IDLE_MS);
     }
-    function next() {
+    function next(delay) {
       if (stopped) return;
+      if (delay) { schedule(function () { next(0); }, delay); return; }
       var wasActive = activeSrc;
       activeSrc = null;
       clear();
-      if (wasActive && onState) onState(false, null);
-      if (typeof document !== 'undefined' && document.hidden) { retry = setTimeout(next, 5000); return; }
+      if (wasActive) emitState(false, null, 0);
+      if (typeof document !== 'undefined' && document.hidden) { schedule(function () { next(0); }, 5000); return; }
       if (idx >= WS_SOURCES.length) {
-        if (onState) onState(false, null);
         idx = 0;
-        retry = setTimeout(next, 30000);
+        attempt++;
+        retryMs = WS_BACKOFF[Math.min(attempt - 1, WS_BACKOFF.length - 1)];
+        emitState(false, null, retryMs);
+        schedule(function () { next(0); }, retryMs);
         return;
       }
       var s = WS_SOURCES[idx++];
       try { ws = new WebSocket(s.url(P)); }
-      catch (e) { retry = setTimeout(next, 800); return; }
+      catch (e) { schedule(function () { next(0); }, WS_FAIL_GAP); return; }
       var cur = ws;
-      openTm = setTimeout(function () { if (ws === cur) next(); }, 8000);
+      openTm = setTimeout(function () { if (ws === cur) next(WS_FAIL_GAP); }, 8000);
       cur.onopen = function () {
         if (stopped || ws !== cur) return;
         if (openTm) { clearTimeout(openTm); openTm = null; }
-        try { if (s.sub) cur.send(s.sub(P)); } catch (e) { next(); return; }
+        try { if (s.sub) cur.send(s.sub(P)); } catch (e) { next(WS_FAIL_GAP); return; }
         armIdle();
       };
       cur.onmessage = function (ev) {
@@ -422,18 +438,30 @@ var CRYPTO = (function () {
         lastAt = t;
         var first = !activeSrc;
         activeSrc = s.n;
+        attempt = 0; retryMs = 0;
         armIdle();
-        if (first && onState) onState(true, s.n);
+        if (first) emitState(true, s.n, 0);
         if (onTick) onTick(d, s.n, t);
       };
-      cur.onerror = function () { if (ws === cur) next(); };
-      cur.onclose = function () { if (ws === cur) next(); };
+      cur.onerror = function () { if (ws === cur) next(WS_FAIL_GAP); };
+      cur.onclose = function () { if (ws === cur) next(WS_FAIL_GAP); };
     }
-    next();
+    // 切回页面立即重连，不等下一个轮询周期
+    function onVis() {
+      if (stopped || (typeof document !== 'undefined' && document.hidden) || activeSrc) return;
+      if (retry) { clearTimeout(retry); retry = null; }
+      next(0);
+    }
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onVis);
+    next(0);
     return {
-      close: function () { stopped = true; clear(); },
+      close: function () {
+        stopped = true; clear();
+        if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVis);
+      },
       active: function () { return !!activeSrc; },
-      src: function () { return activeSrc; }
+      src: function () { return activeSrc; },
+      retryInfo: function () { return { attempt: attempt, retryMs: retryMs, active: !!activeSrc, src: activeSrc }; }
     };
   }
 
