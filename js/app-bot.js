@@ -304,7 +304,7 @@ var APP = window.APP || {};
       '<div class="bot-hist" id="bot-hist"></div>' +
       '</div>' +
       // —— 右列：机器人交易（触发信号自动） ——
-      '<div class="bot-col bot-col-auto" id="bot-auto">' +
+      '<div class="bot-col bot-col-auto" id="bot-auto-col">' +
       '<div class="bot-col-h">机器人交易<span>触发信号自动开平仓 · 独立统计</span></div>' +
       '<div class="bot-auto">' +
       '<button class="btn sm bot-autobtn" id="bot-auto-sw">自动交易</button>' +

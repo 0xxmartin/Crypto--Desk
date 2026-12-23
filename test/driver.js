@@ -78,8 +78,17 @@
       log.push('bot=' + txt('#plan-bot', 320));
       log.push('layout rowCards=' + qa('#view-plan .plan-row > .card').length + ' shortCols=' + qa('#short-panel .short-col').length + ' botCols=' + qa('#plan-bot .bot-col').length);
       log.push('aside planMode=' + q('#stage').className + ' botHost=' + (q('#plan-row3').parentNode ? q('#plan-row3').parentNode.id : 'none') + ' aiDisp=' + (q('#ai') ? getComputedStyle(q('#ai')).display : 'none') + ' asideDisp=' + (q('#bot-aside') ? getComputedStyle(q('#bot-aside')).display : 'none'));
-      var abc = q('#plan-abc-card .trade-plan');
-      log.push('abcBox h=' + (abc ? abc.clientHeight : 0) + ' scroll=' + (abc ? abc.scrollHeight : 0) + ' rows=' + qa('#plan-setups .setup').length + ' stocks=' + (q('#stage .col .card.stocks') ? q('#stage .col .card.stocks').offsetHeight : 0) + ' panic=' + (q('#stage .col .card.feeds-card') ? q('#stage .col .card.feeds-card').offsetHeight : 0) + ' setH=' + (q('#plan-setups .setup') ? q('#plan-setups .setup').offsetHeight : 0));
+      var lv = q('#plan-levels'), tg = q('#plan-triggers'), tp = q('#plan-row2 .trade-plan');
+      var man = q('#bot-man'), auto = q('#bot-auto-col');
+      log.push('topNoScroll lv=' + (lv.clientHeight + '/' + lv.scrollHeight) + ' tg=' + (tg.clientHeight + '/' + tg.scrollHeight) +
+        ' leftTree=' + (q('#stage .col .card.tree') ? getComputedStyle(q('#stage .col .card.tree')).display : 'none') +
+        ' setupsInCenter=' + (q('#plan-setups').parentNode === tp) + ' rows=' + qa('#plan-setups .setup').length +
+        ' centerScroll=' + (tp.clientHeight + '/' + tp.scrollHeight));
+      var mr = man ? man.getBoundingClientRect() : null, ar = auto ? auto.getBoundingClientRect() : null;
+      log.push('botSplit man=' + (man ? man.clientHeight + '/' + man.scrollHeight + ' y' + Math.round(mr.top) + '..' + Math.round(mr.bottom) : '-') +
+        ' auto=' + (auto ? auto.clientHeight + '/' + auto.scrollHeight + ' y' + Math.round(ar.top) + '..' + Math.round(ar.bottom) : '-') +
+        ' manHist=' + (q('#bot-hist') ? 1 : 0) + ' autoHist=' + (q('#bot-hist-auto') ? 1 : 0) +
+        ' setH=' + (q('#plan-setups .setup') ? q('#plan-setups .setup').offsetHeight : 0));
     }],
     ['calc', async function () {
       var s = qa('#plan-setups .setup')[1]; if (!s) throw new Error('no setup');

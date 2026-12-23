@@ -115,17 +115,12 @@ var APP = window.APP || {};
     S.view = view;
     $$('#views button').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
     $$('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + view); });
-    // 交易计划页：右侧「研究模式」让位给模拟盘；左侧「工作区」位置只放交易方案 A/B/C
+    // 交易计划页：右侧「研究模式」让位给模拟盘；左侧栏与其他页面完全一致
     var stage = $('#stage'), botCard = $('#plan-row3'), host = $('#bot-aside'), vp = $('#view-plan');
-    var setupsEl = $('#plan-setups'), abcHost = $('#plan-abc-host'), calcEl = $('#plan-calc');
     if (stage) stage.classList.toggle('plan-mode', view === 'plan');
     if (botCard && host && vp) {
       if (view === 'plan' && botCard.parentNode !== host) host.appendChild(botCard);
       else if (view !== 'plan' && botCard.parentNode !== vp) vp.appendChild(botCard);
-    }
-    if (setupsEl && abcHost && calcEl && calcEl.parentNode) {
-      if (view === 'plan' && setupsEl.parentNode !== abcHost) abcHost.appendChild(setupsEl);
-      else if (view !== 'plan' && setupsEl.parentNode !== calcEl.parentNode) calcEl.parentNode.insertBefore(setupsEl, calcEl);
     }
     if (view === 'market' && A.Crypto) A.Crypto.renderTerm();
     if (view === 'deriv' && A.Crypto) A.Crypto.renderDeriv();
