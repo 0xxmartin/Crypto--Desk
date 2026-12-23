@@ -211,7 +211,7 @@
     ['stream', async function () {
       A.Crypto.setPair('BTC'); A.Crypto.setTf('15m'); A.go('plan'); await wait(600);
       await settle(10000); await wait(400);
-      var hasWs = typeof C.streamPrice === 'function' && typeof A.Plan.tick === 'function';
+      var hasWs = typeof C.streamPrices === 'function' && typeof A.Plan.tick === 'function';
       var sel = A.Plan.selectedSetup();
       log.push('wsApi=' + hasWs + ' wsOn=' + S().wsOn + ' wsSrc=' + (S().wsSrc || 'none') + ' qSrc=' + (S().qSrc || 'none') + ' sel=' + (sel ? sel.id + ':' + sel.side : 'none'));
       if (!hasWs) throw new Error('missing stream API');
@@ -238,12 +238,24 @@
         setTimeout(function () {
           if (self.onopen) self.onopen();
           setTimeout(function () {
-            var d;
-            if (url.indexOf('gateio') >= 0) d = { channel: 'spot.tickers', event: 'update', result: { currency_pair: 'BTC_USDT', last: price, change_percentage: '2.5', high_24h: '49500', low_24h: '44600', quote_volume: '1000000' } };
-            else if (url.indexOf('bybit') >= 0) d = { topic: 'tickers.BTCUSDT', data: { symbol: 'BTCUSDT', lastPrice: price, priceChangePercent: '2.5', highPrice24h: '49500', lowPrice24h: '44600', turnover24h: '1000000' } };
-            else if (url.indexOf('okx') >= 0) d = { arg: { channel: 'tickers', instId: 'BTC-USDT' }, data: [{ last: price, open24h: '45864', high24h: '49500', low24h: '44600', volCcy24h: '1000000' }] };
-            else d = { c: price, P: '2.5', h: '49500', l: '44600', q: '1000000' };
-            if (self.onmessage) self.onmessage({ data: JSON.stringify(d) });
+            var msgs;
+            if (url.indexOf('gateio') >= 0) msgs = [
+              { channel: 'spot.tickers', event: 'update', result: { currency_pair: 'BTC_USDT', last: price, change_percentage: '2.5', high_24h: '49500', low_24h: '44600', quote_volume: '1000000' } },
+              { channel: 'spot.tickers', event: 'update', result: { currency_pair: 'ETH_USDT', last: '1888.6', change_percentage: '-1.2', high_24h: '1950', low_24h: '1820', quote_volume: '500000' } }
+            ];
+            else if (url.indexOf('bybit') >= 0) msgs = [
+              { topic: 'tickers.BTCUSDT', data: { symbol: 'BTCUSDT', lastPrice: price, priceChangePercent: '2.5', highPrice24h: '49500', lowPrice24h: '44600', turnover24h: '1000000' } },
+              { topic: 'tickers.ETHUSDT', data: { symbol: 'ETHUSDT', lastPrice: '1888.6', priceChangePercent: '-1.2', highPrice24h: '1950', lowPrice24h: '1820', turnover24h: '500000' } }
+            ];
+            else if (url.indexOf('okx') >= 0) msgs = [
+              { arg: { channel: 'tickers', instId: 'BTC-USDT' }, data: [{ last: price, open24h: '45864', high24h: '49500', low24h: '44600', volCcy24h: '1000000' }] },
+              { arg: { channel: 'tickers', instId: 'ETH-USDT' }, data: [{ last: '1888.6', open24h: '1911.5', high24h: '1950', low24h: '1820', volCcy24h: '500000' }] }
+            ];
+            else msgs = [
+              { stream: 'btcusdt@ticker', data: { s: 'BTCUSDT', c: price, P: '2.5', h: '49500', l: '44600', q: '1000000' } },
+              { stream: 'ethusdt@ticker', data: { s: 'ETHUSDT', c: '1888.6', P: '-1.2', h: '1950', l: '1820', q: '500000' } }
+            ];
+            msgs.forEach(function (m) { if (self.onmessage) self.onmessage({ data: JSON.stringify(m) }); });
             if (n === 1) setTimeout(function () { if (self.onerror) self.onerror(); }, 40);  // 首连后模拟断线
           }, 40);
         }, 20);
@@ -255,8 +267,11 @@
       A.Crypto.stopStream(); A.Crypto.startStream();
       await wait(1200);
       var got = { conns: conns, wsOn: S().wsOn, wsSrc: S().wsSrc, px: S().tk && S().tk.p, qSrc: S().qSrc, retry: S().wsRetry };
-      log.push('wsMock=' + JSON.stringify(got) + ' hidden=' + w.document.hidden);
+      var ethRow = q('#watch .stock[data-t="ETH"] .px'), ethQ = S().quotes && S().quotes.ETH;
+      var ethData = (w.DATA.stocks.filter(function (x) { return x.t === 'ETH'; })[0] || {}).p;
+      log.push('wsMock=' + JSON.stringify(got) + ' watchEth=' + (ethRow ? ethRow.textContent : 'none') + ' quoteEth=' + (ethQ ? ethQ.p : 'none') + ' dataEth=' + ethData + ' hidden=' + w.document.hidden);
       if (!got.wsOn || got.px !== 47088.8 || got.conns < 2 || got.retry !== 0) throw new Error('ws auto reconnect failed');
+      if (!ethQ || ethQ.p !== 1888.6 || Math.abs(ethData - 1888.6) > 0.01 || !ethRow || ethRow.textContent.indexOf('1,888.6') < 0) throw new Error('ws watch price not updated');
       // 全源失败后应按退避自动重试，不需要手动点刷新
       var failConns = 0;
       function FailWS() {

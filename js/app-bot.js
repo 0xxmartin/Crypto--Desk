@@ -491,6 +491,7 @@ var APP = window.APP || {};
     reset: reset,
     stats: stats,
     priceOf: priceOf,
+    hasPair: function (pair) { return st.positions.some(function (p) { return p.pair === pair; }); },
     planLevels: planLevels,
     netPnl: netPnl,
     save: save,

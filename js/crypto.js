@@ -327,50 +327,58 @@ var CRYPTO = (function () {
     });
   }
 
-  /* ---------- WebSocket 秒级现价推送（多交易所回退、断线重连） ----------
-     只推现价/24h 概览，用于秒级浮盈与止损止盈判定；K 线与因子仍走 REST 分层，
-     避免高频轮询公开 REST 触发 429。任何交易所 WS 不可用时静默降级回 5 秒轮询。 */
+  /* ---------- WebSocket 秒级多交易对现价推送（多交易所回退、断线重连） ----------
+     一条连接订阅全部自选交易对，只推现价/24h 概览，驱动自选、顶部、关键价位、
+     交易计划与模拟盘；K 线与因子仍走 REST 分层，避免高频轮询公开 REST 触发 429。
+     任何交易所 WS 不可用时静默降级回 5 秒轮询。 */
   var WS_SOURCES = [
     {
       n: 'Gate·秒级',
       url: function () { return 'wss://api.gateio.ws/ws/v4/'; },
-      sub: function (P) { return JSON.stringify({ time: Math.floor(Date.now() / 1000), channel: 'spot.tickers', event: 'subscribe', payload: [P.t + '_USDT'] }); },
-      parse: function (j, P) {
+      sub: function (LIST) { return JSON.stringify({ time: Math.floor(Date.now() / 1000), channel: 'spot.tickers', event: 'subscribe', payload: LIST.map(function (t) { return t + '_USDT'; }) }); },
+      parse: function (j) {
         var d = j && j.result;
-        if (!d || d.currency_pair !== P.t + '_USDT') return null;
-        var p = num(d.last); if (!p) return null;
+        if (!d || !d.currency_pair) return null;
+        var pair = String(d.currency_pair).replace(/_USDT$/, ''), p = num(d.last);
+        if (!p) return null;
         var o = num(d.open_24h);
-        return { p: p, chg: o ? (p / o - 1) * 100 : num(d.change_percentage), hi: num(d.high_24h), lo: num(d.low_24h), qvol: num(d.quote_volume), vwap: null };
+        return { pair: pair, p: p, chg: o ? (p / o - 1) * 100 : num(d.change_percentage), hi: num(d.high_24h), lo: num(d.low_24h), qvol: num(d.quote_volume), vwap: null };
       }
     },
     {
       n: 'Bybit·秒级',
+      skip: ['OKB', 'ZEC'],   // Bybit 现货无这两个 USDT 交易对，整条订阅会被拒
       url: function () { return 'wss://stream.bybit.com/v5/public/spot'; },
-      sub: function (P) { return JSON.stringify({ op: 'subscribe', args: ['tickers.' + P.t + 'USDT'] }); },
-      parse: function (j, P) {
+      sub: function (LIST) { return JSON.stringify({ op: 'subscribe', args: LIST.map(function (t) { return 'tickers.' + t + 'USDT'; }) }); },
+      parse: function (j) {
         var d = j && j.data;
-        if (!d || (j.topic && j.topic !== 'tickers.' + P.t + 'USDT')) return null;
-        var p = num(d.lastPrice); if (!p) return null;
-        return { p: p, chg: num(d.priceChangePercent), hi: num(d.highPrice24h), lo: num(d.lowPrice24h), qvol: num(d.turnover24h), vwap: null };
+        if (!d || !j.topic) return null;
+        var pair = String(j.topic).replace(/^tickers\./, '').replace(/USDT$/, ''), p = num(d.lastPrice);
+        if (!p) return null;
+        return { pair: pair, p: p, chg: num(d.priceChangePercent), hi: num(d.highPrice24h), lo: num(d.lowPrice24h), qvol: num(d.turnover24h), vwap: null };
       }
     },
     {
       n: 'OKX·秒级',
       url: function () { return 'wss://ws.okx.com:443/ws/v5/public'; },
-      sub: function (P) { return JSON.stringify({ op: 'subscribe', args: [{ channel: 'tickers', instId: P.t + '-USDT' }] }); },
+      sub: function (LIST) { return JSON.stringify({ op: 'subscribe', args: LIST.map(function (t) { return { channel: 'tickers', instId: t + '-USDT' }; }) }); },
       parse: function (j) {
-        var d = j && j.data && j.data[0]; if (!d) return null;
+        var d = j && j.data && j.data[0], pair = j && j.arg && j.arg.instId;
+        if (!d || !pair) return null;
+        pair = String(pair).replace(/-USDT$/, '');
         var p = num(d.last), o = num(d.open24h); if (!p) return null;
-        return { p: p, chg: o ? (p / o - 1) * 100 : null, hi: num(d.high24h), lo: num(d.low24h), qvol: num(d.volCcy24h), vwap: null };
+        return { pair: pair, p: p, chg: o ? (p / o - 1) * 100 : null, hi: num(d.high24h), lo: num(d.low24h), qvol: num(d.volCcy24h), vwap: null };
       }
     },
     {
       n: '币安·秒级',
-      url: function (P) { return 'wss://stream.binance.com:9443/ws/' + P.t.toLowerCase() + 'usdt@ticker'; },
+      skip: ['OKB'],          // 币安无 OKBUSDT
+      url: function (LIST) { return 'wss://stream.binance.com:9443/stream?streams=' + LIST.map(function (t) { return t.toLowerCase() + 'usdt@ticker'; }).join('/'); },
       sub: null,
       parse: function (j) {
-        var p = num(j.c); if (!p) return null;
-        return { p: p, chg: num(j.P), hi: num(j.h), lo: num(j.l), qvol: num(j.q), vwap: null };
+        var d = j && j.data; if (!d || !d.s) return null;
+        var p = num(d.c); if (!p) return null;
+        return { pair: String(d.s).replace(/USDT$/, ''), p: p, chg: num(d.P), hi: num(d.h), lo: num(d.l), qvol: num(d.q), vwap: null };
       }
     }
   ];
@@ -380,10 +388,12 @@ var CRYPTO = (function () {
   var WS_IDLE_MS = 15000;      // 15 秒无有效行情视为断线，主动重连
   var WS_FAIL_GAP = 600;       // 单源失败到下一个源的间隔，避免瞬间打穿所有源
 
-  function streamPrice(pair, onTick, onState) {
-    var stopped = false, ws = null, idx = 0, retry = null, openTm = null, idleTm = null, lastAt = 0, activeSrc = null;
+  function streamPrices(list, onTick, onState) {
+    var stopped = false, ws = null, idx = 0, retry = null, openTm = null, idleTm = null, lastByPair = {}, activeSrc = null;
     var attempt = 0, retryMs = 0;
-    var P = pairOf(pair);
+    var LIST = (list && list.length ? list : ['BTC']).map(function (x) { return String(x).toUpperCase(); });
+    var WANT = {};
+    LIST.forEach(function (t) { WANT[t] = true; });
     function clear() {
       if (retry) { clearTimeout(retry); retry = null; }
       if (openTm) { clearTimeout(openTm); openTm = null; }
@@ -418,30 +428,31 @@ var CRYPTO = (function () {
         return;
       }
       var s = WS_SOURCES[idx++];
-      try { ws = new WebSocket(s.url(P)); }
+      var subList = s.skip ? LIST.filter(function (t) { return s.skip.indexOf(t) < 0; }) : LIST;
+      try { ws = new WebSocket(s.url(subList)); }
       catch (e) { schedule(function () { next(0); }, WS_FAIL_GAP); return; }
       var cur = ws;
       openTm = setTimeout(function () { if (ws === cur) next(WS_FAIL_GAP); }, 8000);
       cur.onopen = function () {
         if (stopped || ws !== cur) return;
         if (openTm) { clearTimeout(openTm); openTm = null; }
-        try { if (s.sub) cur.send(s.sub(P)); } catch (e) { next(WS_FAIL_GAP); return; }
+        try { if (s.sub) cur.send(s.sub(subList)); } catch (e) { next(WS_FAIL_GAP); return; }
         armIdle();
       };
       cur.onmessage = function (ev) {
         if (stopped || ws !== cur) return;
         var j; try { j = JSON.parse(ev.data); } catch (e) { return; }
-        var d = s.parse(j, P);
-        if (!d) return;
+        var d = s.parse(j);
+        if (!d || !WANT[d.pair]) return;
         var t = now();
-        if (lastAt && t - lastAt < 400) return;  // 节流到最多约 2.5 次/秒
-        lastAt = t;
+        if (lastByPair[d.pair] && t - lastByPair[d.pair] < 400) return;  // 每对节流到最多约 2.5 次/秒
+        lastByPair[d.pair] = t;
         var first = !activeSrc;
         activeSrc = s.n;
         attempt = 0; retryMs = 0;
         armIdle();
         if (first) emitState(true, s.n, 0);
-        if (onTick) onTick(d, s.n, t);
+        if (onTick) onTick(d.pair, d, s.n, t);
       };
       cur.onerror = function () { if (ws === cur) next(WS_FAIL_GAP); };
       cur.onclose = function () { if (ws === cur) next(WS_FAIL_GAP); };
@@ -463,6 +474,10 @@ var CRYPTO = (function () {
       src: function () { return activeSrc; },
       retryInfo: function () { return { attempt: attempt, retryMs: retryMs, active: !!activeSrc, src: activeSrc }; }
     };
+  }
+  // 单对兼容包装
+  function streamPrice(pair, onTick, onState) {
+    return streamPrices([pair], function (p, tk, src, at) { if (p === pair) onTick(tk, src, at); }, onState);
   }
 
   /* ---------- 状态登记（供 UI 显示时效） ---------- */
@@ -486,6 +501,6 @@ var CRYPTO = (function () {
     perp: perp, openInterest: openInterest, fundingHistory: fundingHistory,
     longShort: longShort, oiHistory: oiHistory, takerRatio: takerRatio, fearGreed: fearGreed,
     deriv: deriv, panic: panic, airdrop: airdrop,
-    mark: mark, feed: feed, cacheGet: cacheGet, streamPrice: streamPrice
+    mark: mark, feed: feed, cacheGet: cacheGet, streamPrices: streamPrices, streamPrice: streamPrice
   };
 })();

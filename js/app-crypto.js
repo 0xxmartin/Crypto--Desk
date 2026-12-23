@@ -234,6 +234,18 @@ var APP = window.APP || {};
     }).join('');
     $$('#watch .stock').forEach(function (e2) { e2.addEventListener('click', function () { A.Crypto.setPair(e2.dataset.t); }); });
   }
+  // 秒级推送只改自选行的价格/涨跌文本，不重建 spark 与点击绑定
+  function updateWatchPrice(t, q) {
+    var el = $('#watch .stock[data-t="' + t + '"]'); if (!el) return;
+    var px = el.querySelector('.px'), chEl = el.querySelector('.ch'), ch = q.chg;
+    if (px) px.textContent = q.p ? fp(q.p) : '—';
+    if (chEl) { chEl.textContent = ch === null || ch === undefined ? '—' : pct(ch); chEl.className = 'ch mono ' + cls(ch); }
+  }
+  // 关键价位里的「现价」行跟随秒级推送移动
+  function updateLevelsPrice() {
+    var row = $('#term-levels .lad-row.k-p');
+    if (row && S.tk) { var p = row.querySelector('.lad-p'); if (p) p.textContent = fp(S.tk.p); }
+  }
   /* =====================================================================
      链上恐慌数据（左栏卡片）：优先用云端 /api/live?t=panic，失败时由实时层与快照回退
      - 恐惧贪婪 / 资金费率 / 多空比 / 主动买卖 / 24h 爆仓 / OI 24h / ATR
@@ -513,8 +525,19 @@ var APP = window.APP || {};
     });
   }
   function loadSlow() {
+    // 60 秒 REST 报价仅补齐 WS 未覆盖的交易对，绝不覆盖 WS 秒级价
+    var qJob = C.quotes().then(function (r) {
+      C.mark('q', r);
+      if (!r.ok) return;
+      var cur = S.quotes || {};
+      Object.keys(r.data).forEach(function (t) {
+        if (cur[t] && cur[t].ws) return;
+        cur[t] = Object.assign({}, r.data[t], { spark: cur[t] && cur[t].spark });
+      });
+      S.quotes = cur; buildSparks();
+    });
     return Promise.all([
-      C.quotes().then(function (r) { C.mark('q', r); if (r.ok) { S.quotes = r.data; buildSparks(); } }),
+      qJob,
       C.fearGreed().then(function (r) { C.mark('fng', r); if (r.ok) S.fng = r.data; }),
       C.panic(S.pair).then(function (r) {
         if (r && r.ok && r.data) { S.panic = r.data; S.panicAt = C.hm(r.at); S.panicSrc = r.src; }
@@ -523,11 +546,13 @@ var APP = window.APP || {};
   }
   /* 把实时价格同步进 DATA.stocks，让模型/交易计划/摘要页共用同一现价 */
   function syncToData() {
-    if (!S.tk || !window.DATA || !DATA.stocks) return;
-    var s = DATA.stocks.filter(function (x) { return x.t === S.pair; })[0];
-    if (s && isFinite(S.tk.p)) { s.p = S.tk.p; if (isFinite(S.tk.chg)) s.chg = S.tk.chg; s.asof = '实时 · ' + C.hm(Date.now()) + ' UTC+8'; }
+    if (!window.DATA || !DATA.stocks) return;
+    if (S.tk) {
+      var s = DATA.stocks.filter(function (x) { return x.t === S.pair; })[0];
+      if (s && isFinite(S.tk.p)) { s.p = S.tk.p; if (isFinite(S.tk.chg)) s.chg = S.tk.chg; s.asof = '实时 · ' + C.hm(Date.now()) + ' UTC+8'; }
+    }
     if (S.quotes) DATA.stocks.forEach(function (x) { var q = S.quotes[x.t]; if (q && isFinite(q.p)) { x.p = q.p; if (isFinite(q.chg)) x.chg = q.chg; } });
-    if (DATA.candles && DATA.candles.length && S.k && S.k.length) {
+    if (DATA.candles && DATA.candles.length && S.k && S.k.length && S.tk && isFinite(S.tk.p)) {
       var last = DATA.candles[DATA.candles.length - 1], px = Math.round(S.tk.p);
       var td = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
       if (last.d !== td) { last.d = td; last.o = px; last.h = px; last.l = px; }
@@ -545,7 +570,7 @@ var APP = window.APP || {};
     });
   }
 
-  /* ---------- WebSocket 秒级现价：驱动浮盈与止损止盈判定 ---------- */
+  /* ---------- WebSocket 秒级多对现价：驱动自选、顶部、关键价位、计划与模拟盘 ---------- */
   var stream = null;
   function stopStream() {
     if (stream) { try { stream.close(); } catch (e) {} stream = null; }
@@ -553,17 +578,30 @@ var APP = window.APP || {};
   }
   function startStream() {
     stopStream();
-    if (!C || !C.streamPrice || typeof WebSocket === 'undefined') return;
-    stream = C.streamPrice(S.pair, function (tk, src, at) {
+    if (!C || !C.streamPrices || typeof WebSocket === 'undefined') return;
+    var list = C.PAIRS.map(function (p) { return p.t; });
+    stream = C.streamPrices(list, function (pair, tk, src, at) {
       if (document.hidden) return;
-      var prev = S.tk || {}, next = Object.assign({}, prev, { p: tk.p });
-      ['chg', 'hi', 'lo', 'qvol', 'vwap'].forEach(function (k) { if (tk[k] !== null && tk[k] !== undefined) next[k] = tk[k]; });
-      S.tk = next;
-      S.qAt = C.hm(at); S.qSrc = src; S.wsOn = true; S.wsSrc = src; S.wsRetry = 0; S.wsRetryMs = 0;
+      // 所有交易对写入统一报价表（自选列表、模拟盘其他对持仓、DATA.stocks 共用）
+      var qPrev = (S.quotes && S.quotes[pair]) || {}, q = Object.assign({}, qPrev, { p: tk.p, ws: true });
+      ['chg', 'hi', 'lo', 'qvol', 'vwap'].forEach(function (k) { if (tk[k] !== null && tk[k] !== undefined) q[k] = tk[k]; });
+      S.quotes = S.quotes || {};
+      S.quotes[pair] = q;
+      updateWatchPrice(pair, q);
+      var isCur = pair === S.pair;
+      if (isCur) {
+        var next = Object.assign({}, S.tk || {}, { p: tk.p });
+        ['chg', 'hi', 'lo', 'qvol', 'vwap'].forEach(function (k) { if (tk[k] !== null && tk[k] !== undefined) next[k] = tk[k]; });
+        S.tk = next;
+        S.qAt = C.hm(at); S.qSrc = src; S.wsOn = true; S.wsSrc = src; S.wsRetry = 0; S.wsRetryMs = 0;
+        renderHead();
+        updateLevelsPrice();
+        // 只跑轻量秒级 tick：自动信号判定 + 止损止盈检查 + 浮盈重绘，不重建中央方案表
+        if (A.Plan && A.Plan.tick) A.Plan.tick();
+      } else if (A.Bot && A.Bot.hasPair && A.Bot.hasPair(pair)) {
+        if (A.Bot.tick) A.Bot.tick();
+      }
       syncToData();
-      renderHead();
-      // 只跑轻量秒级 tick：自动信号判定 + 止损止盈检查 + 浮盈重绘，不重建中央方案表
-      if (A.Plan && A.Plan.tick) A.Plan.tick();
     }, function (on, src, info) {
       S.wsOn = !!on; S.wsSrc = on ? src : null;
       S.wsRetry = on ? 0 : (info ? info.attempt : 0);
@@ -578,7 +616,7 @@ var APP = window.APP || {};
     if (S.pair === t) return;
     S.pair = t; S.k = S.tk = S.pp = S.oi = S.fh = S.ls = S.oih = S.tkr = null;
     C.state.pair = t;
-    startStream();
+    if (!S.wsOn) startStream();   // WS 已订阅全部交易对，切换主对时无需断线重连
     renderTerm();
     loadFast().then(function () { return Promise.all([loadDeriv(), loadSlow()]); }).then(renderAll);
   };
