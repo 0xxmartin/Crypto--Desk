@@ -389,11 +389,11 @@ var APP = window.APP || {};
       '<div class="sa-facts">' + v.facts.map(function (s) { return '<span>' + CH.esc(s) + '</span>'; }).join('') + '</div>' +
       (v.btn ? '<div class="sa-act"><button class="btn sm ' + (v.btnSide === 'long' ? 'bot-buy' : 'bot-sell') + '" id="short-act">' + CH.esc(v.btn) + '</button><span>仅模拟盘，不涉及真实资金</span></div>' : '') +
       '</div>';
-    hL += '<div class="short-verdict ' + dirCls + '">' +
+    var hVerdict = '<div class="short-verdict ' + dirCls + '">' +
       '<div class="sv-main"><span class="sv-l">短线偏向</span><b class="sv-v">' + r.verdict + '</b><span class="sv-s">信号强度 ' + r.strength + ' · 评分 ' + (r.bias >= 0 ? '+' : '') + r.bias.toFixed(2) + '</span></div>' +
       '<div class="sv-meta"><span>预期持仓 <b class="mono">' + holdTxt + '</b></span><span>ATR(14) <b class="mono">' + fp(r.a) + '</b>' + (r.atrPct !== null ? '（' + r.atrPct.toFixed(2) + '%）' : '') + '</span></div>' +
       '</div>';
-    hL += '<div class="short-levels">' +
+    var hLevels = '<div class="short-levels">' +
       '<div><span class="l">参考入场</span><b class="mono">' + fp(r.entry) + '</b><span class="s">现价</span></div>' +
       '<div><span class="l">止损</span><b class="mono down">' + fp(r.stop) + '</b><span class="s">0.8 ATR</span></div>' +
       '<div><span class="l">目标 1</span><b class="mono up">' + fp(r.t1) + '</b><span class="s">1.2 ATR</span></div>' +
@@ -414,7 +414,7 @@ var APP = window.APP || {};
       '止损/目标按 ATR 的 0.8 / 1.2 / 1.8 倍给出，预期持仓为估算值。评分绝对值低于 0.18 判为观望。' +
       (r.srcNote ? '（本次 K 线暂缺，部分读数取自' + CH.esc(r.srcNote) + '）' : '') +
       '点「买入 / 卖出」由虚拟机器人按实时价模拟开仓并自动跟踪盈亏。以上为实时数据推导，不构成投资建议。</div>';
-    el.innerHTML = '<div class="short-cols"><div class="short-col">' + hL + '</div><div class="short-col r">' + hR + '</div></div>';
+    el.innerHTML = '<div class="short-cols"><div class="short-col">' + hL + '</div><div class="short-col r">' + hR + '</div></div>' + hVerdict + hLevels;
     var actBtn = $('#short-act');
     if (actBtn && A.Bot) actBtn.addEventListener('click', function () { A.Bot.open(v.btnSide); });
   }

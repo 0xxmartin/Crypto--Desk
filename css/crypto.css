@@ -112,9 +112,9 @@
 .plan-row2 .setups { flex: 0 0 auto; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 /* 收紧框体留白：条目更密、卡片头更薄 */
 .plan-row > .card > .card-h, .plan-row2 > .card > .card-h, .plan-row3 > .card > .card-h { padding: 6px 12px; }
-.plan-row .ladder, .plan-row .triggers { gap: 4px; padding: 6px 10px 8px; }
+.plan-row .ladder, .plan-row .triggers { gap: 3px; padding: 5px 10px 6px; }
 .plan-row .lad-row { flex: 0 0 auto; min-height: 27px; gap: 8px; padding: 0 10px; }
-.plan-row .trig { flex: 0 0 auto; padding: 4px 10px; gap: 8px; }
+.plan-row .trig { flex: 0 0 auto; padding: 3px 10px; gap: 8px; }
 .plan-row3 .trade-plan { overflow: hidden; padding-bottom: 8px; }
 .plan-row2 .setup-hd, .plan-row2 .setup { grid-template-columns: minmax(0, 1.42fr) 46px minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.18fr) 82px; }
 .setup .side { font-weight: 800; font-size: 12px; }
@@ -205,20 +205,21 @@
 .plan-row3 .bot-note { flex: none; }
 
 #plan-calc > .short { display: flex; flex-direction: column; gap: 9px; }
-.short-verdict { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 9px 12px; border-radius: 10px; background: var(--w03); border-left: 3px solid var(--w15); }
-.short-verdict.up { background: rgba(34,211,154,0.10); border-left-color: var(--green); }
-.short-verdict.down { background: rgba(255,84,112,0.10); border-left-color: var(--red); }
-#stage.redup .short-verdict.up { background: rgba(255,84,112,0.10); border-left-color: var(--red); }
-#stage.redup .short-verdict.down { background: rgba(34,211,154,0.10); border-left-color: var(--green); }
-.short-verdict .sv-main { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
-.short-verdict .sv-l { font-size: 10.5px; color: var(--muted); }
-.short-verdict .sv-v { font-size: 20px; font-weight: 800; letter-spacing: 1px; }
+/* 短线偏向：贯穿整行居中、高对比突出 */
+.short-verdict { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; padding: 8px 12px; border-radius: 10px; background: rgba(255,180,71,0.16); border: 1px solid rgba(255,180,71,0.5); }
+.short-verdict.up { background: rgba(34,211,154,0.18); border-color: rgba(34,211,154,0.6); }
+.short-verdict.down { background: rgba(255,84,112,0.18); border-color: rgba(255,84,112,0.6); }
+#stage.redup .short-verdict.up { background: rgba(255,84,112,0.18); border-color: rgba(255,84,112,0.6); }
+#stage.redup .short-verdict.down { background: rgba(34,211,154,0.18); border-color: rgba(34,211,154,0.6); }
+.short-verdict .sv-main { display: flex; align-items: baseline; justify-content: center; gap: 9px; flex-wrap: wrap; }
+.short-verdict .sv-l { font-size: 12px; font-weight: 700; color: var(--text); }
+.short-verdict .sv-v { font-size: 24px; font-weight: 900; letter-spacing: 3px; color: var(--amber); }
 .short-verdict.up .sv-v { color: var(--green); }
 .short-verdict.down .sv-v { color: var(--red); }
 #stage.redup .short-verdict.up .sv-v { color: var(--red); }
 #stage.redup .short-verdict.down .sv-v { color: var(--green); }
 .short-verdict .sv-s { font-size: 10.5px; color: var(--muted); }
-.short-verdict .sv-meta { display: flex; gap: 14px; font-size: 10.5px; color: var(--muted); }
+.short-verdict .sv-meta { display: flex; justify-content: center; gap: 14px; font-size: 10.5px; color: var(--muted); }
 .short-verdict .sv-meta b { color: var(--text); font-size: 12px; margin-left: 3px; }
 
 .short-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
@@ -405,22 +406,28 @@
 #bot-aside .bot-hrow .b-px { order: 5; width: 100%; font-size: 10.5px; color: var(--muted); }
 #bot-aside .bot-hrow .b-time { order: 6; width: 100%; font-size: 9.5px; }
 #bot-aside .bot-note { flex: 0 0 auto; font-size: 9.5px; padding: 4px 8px; margin-top: 8px; }
-/* 中间主区：上方两卡按内容全部显示，下方「短期交易参考」放 A/B/C + 事实建议 + 7 因子 */
+/* 中间主区：关键价位铺满无留白；短期交易参考 = 建议/因子 → 整行短线偏向 → 价位 → A/B/C 方案 */
 #stage.plan-mode .plan-row { flex: 0 0 auto; }
 #stage.plan-mode .plan-row > .card { overflow: visible; }
-#stage.plan-mode .plan-row .ladder, #stage.plan-mode .plan-row .triggers { flex: 0 0 auto; max-height: none; overflow: visible; }
+#stage.plan-mode .plan-row .ladder { flex: 1 1 auto; max-height: none; overflow: visible; }
+#stage.plan-mode .plan-row .triggers { flex: 0 0 auto; max-height: none; overflow: visible; }
+#stage.plan-mode .plan-row .lad-row { flex: 1 1 auto; min-height: 27px; }
+/* 去掉中间两条横线 */
+#stage.plan-mode .plan-row2 > .card > .card-h,
+#stage.plan-mode .plan-row2 .setups { border-bottom: none; }
 #stage.plan-mode .plan-row2 { flex: 1 1 auto; min-height: 0; }
 #stage.plan-mode .plan-row2 > .card { flex: 1; min-height: 0; }
-#stage.plan-mode .plan-row2 .trade-plan { flex: 1; min-height: 0; overflow-y: auto; }
-#stage.plan-mode .plan-row2 .setups { flex: 0 0 auto; max-height: none; overflow: visible; gap: 4px; }
+#stage.plan-mode .plan-row2 .trade-plan { flex: 1; min-height: 0; overflow-y: auto; gap: 6px; }
+#stage.plan-mode #plan-calc { order: 1; }
+#stage.plan-mode .plan-row2 .setups { order: 2; flex: 0 0 auto; max-height: none; overflow: visible; gap: 4px; }
 #stage.plan-mode .plan-row2 .setup { padding: 5px 10px; font-size: 11.5px; }
-#stage.plan-mode #short-panel { flex: 1; display: flex; }
+#stage.plan-mode #short-panel { flex: 1; display: flex; flex-direction: column; gap: 6px; }
 #stage.plan-mode #short-panel .short-cols { flex: 1; min-height: 0; align-items: stretch; }
-#stage.plan-mode #short-panel .short-col { gap: 6px; }
+#stage.plan-mode #short-panel .short-col { gap: 5px; }
 #stage.plan-mode #short-panel .short-col.r { display: flex; flex-direction: column; overflow: visible; }
-#stage.plan-mode #short-panel .short-advice { gap: 4px; padding: 7px 10px; }
-#stage.plan-mode #short-panel .short-verdict { padding: 6px 10px; }
-#stage.plan-mode #short-panel .short-levels > div { padding: 5px 8px; }
-#stage.plan-mode #short-panel .short-factors { flex: 1; display: flex; flex-direction: column; gap: 3px; }
-#stage.plan-mode #short-panel .sf-row { padding: 3px 8px; }
-#stage.plan-mode #short-panel .short-note { padding: 4px 8px; font-size: 9.5px; }
+#stage.plan-mode #short-panel .short-advice { gap: 3px; padding: 6px 10px; }
+#stage.plan-mode #short-panel .short-verdict { flex: 0 0 auto; padding: 5px 12px; }
+#stage.plan-mode #short-panel .short-levels > div { padding: 4px 8px; }
+#stage.plan-mode #short-panel .short-factors { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+#stage.plan-mode #short-panel .sf-row { padding: 2px 8px; }
+#stage.plan-mode #short-panel .short-note { padding: 3px 8px; font-size: 9.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
