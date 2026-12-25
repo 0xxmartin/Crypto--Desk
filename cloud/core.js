@@ -955,7 +955,9 @@ async function fetchAirdropVillage(notes) {
         rating: isNum(x.rating) ? Math.round(x.rating * 10) / 10 : null,
         hot: !!x.isHottest,
         pick: !!r.pick,
-        end: isFinite(endMs) ? isoDay(endMs) : null
+        end: isFinite(endMs) ? isoDay(endMs) : null,
+        src: 'AirdropVillage',
+        kind: 'live'
       });
     });
   });
@@ -963,12 +965,80 @@ async function fetchAirdropVillage(notes) {
   return out.slice(0, 36);
 }
 
+function fmtTvlShort(v) {
+  if (!isNum(v) || v <= 0) return 'TVL —';
+  if (v >= 1e9) return 'TVL $' + (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return 'TVL $' + (v / 1e6).toFixed(1) + 'M';
+  return 'TVL $' + Math.round(v / 1e3) + 'K';
+}
+
+/** DeFiLlama：无代币 DeFi 协议（潜在空投）。主路读 /airdrops 精选页，API 兜底 */
+const LLAMA_EXCL_CAT = /^(CEX|Bridge|Canonical Bridge|Wrapped|Stablecoin|Liquid Staking|Token Locker|Yield Aggregator)$/i;
+function shapeLlama(x) {
+  const nm = String(x.name);
+  const chains = Array.isArray(x.chains) ? x.chains : [];
+  return {
+    name: nm.slice(0, 80),
+    slug: 'llama:' + nm.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    url: /^https?:/.test(x.url || '') ? x.url : 'https://defillama.com/protocol/' + encodeURIComponent(nm.toLowerCase().replace(/\s+/g, '-')),
+    sourceUrl: 'https://defillama.com/airdrops',
+    difficulty: '',
+    status: '潜在空投',
+    rating: null,
+    hot: false,
+    pick: false,
+    end: null,
+    src: 'DeFiLlama',
+    kind: 'potential',
+    tvl: isNum(x.tvl) ? x.tvl : 0,
+    tvlText: fmtTvlShort(x.tvl),
+    category: String(x.category || 'DeFi').slice(0, 30),
+    chains: chains.slice(0, 3)
+  };
+}
+async function fetchDefiLlama(notes) {
+  try {
+    const html = await getText('https://defillama.com/airdrops', { headers: { 'user-agent': AIRDROP_UA, accept: 'text/html,application/xhtml+xml' } }, 14000);
+    const m = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+    if (!m) throw new Error('no __NEXT_DATA__');
+    const arr = JSON.parse(m[1]).props.pageProps.protocols;
+    if (!Array.isArray(arr)) throw new Error('no protocols');
+    const out = arr.filter(function (x) { return x && x.name && x.symbol === '-'; })
+      .sort(function (a, b) { return (b.tvl || 0) - (a.tvl || 0); })
+      .slice(0, 24).map(shapeLlama);
+    notes.push('llama-page:' + out.length);
+    return out;
+  } catch (e1) {
+    notes.push('llama-page:ERR ' + ((e1 && e1.message) || e1));
+  }
+  try {
+    const arr = await getJSON('https://api.llama.fi/protocols', {}, 16000);
+    if (!Array.isArray(arr)) throw new Error('no protocols');
+    const cut = Date.now() / 1000 - 180 * 86400;
+    const out = arr.filter(function (x) {
+      return x && x.name && x.symbol === '-' && (x.tvl || 0) > 1e6 &&
+        (x.listedAt || 0) > cut && !LLAMA_EXCL_CAT.test(x.category || '');
+    }).sort(function (a, b) { return (b.tvl || 0) - (a.tvl || 0); })
+      .slice(0, 24).map(shapeLlama);
+    notes.push('llama-api:' + out.length);
+    return out;
+  } catch (e2) {
+    notes.push('llama-api:ERR ' + ((e2 && e2.message) || e2));
+    return [];
+  }
+}
+
 const AIRDROP_TITLE_KW = /空投|airdrop|白名单|whitelist|测试网|testnet|TGE|token generation|积分|points|claim|eligibility/i;
 const AIRDROP_FEEDS = [
   { id: 'panews', name: 'PANews', url: 'https://www.panewslab.com/zh/rss/newsflash.xml', lang: 'zh', cap: 6, days: 7, filter: true, kind: '快讯' },
   { id: 'odaily', name: 'Odaily 星球日报', url: 'https://rss.odaily.news/rss/newsflash', lang: 'zh', cap: 4, days: 7, filter: true, kind: '快讯' },
-  { id: 'cryptonews', name: 'crypto.news · Airdrop', url: 'https://crypto.news/tag/airdrop/feed/', lang: 'en', cap: 10, days: 120, filter: false, kind: '指南' },
-  { id: 'airdropsio', name: 'Airdrops.io', url: 'https://airdrops.io/feed/', lang: 'en', cap: 5, days: 200, filter: false, kind: '指南' }
+  { id: 'cryptonews', name: 'crypto.news · Airdrop', url: 'https://crypto.news/tag/airdrop/feed/', lang: 'en', cap: 8, days: 120, filter: false, kind: '指南' },
+  { id: 'airdropsio', name: 'Airdrops.io', url: 'https://airdrops.io/feed/', lang: 'en', cap: 5, days: 200, filter: false, kind: '指南' },
+  { id: 'airdropalert', name: 'AirdropAlert', url: 'https://airdropalert.com/feed/', lang: 'en', cap: 5, days: 120, filter: true, titleOnly: true, kind: '指南' },
+  { id: 'gnews_zh', name: 'Google News · 中文空投', url: 'https://news.google.com/rss/search?q=%E5%8A%A0%E5%AF%86%E7%A9%BA%E6%8A%95+when:7d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans', lang: 'zh', cap: 6, days: 10, filter: true, kind: '快讯', google: true,
+    whitelist: ['PANews', 'ForesightNews', 'Odaily', '深潮TechFlow', 'BlockBeats', '链捕手', '巴比特', '金色财经', '吴说区块链', 'Cointelegraph', 'The Block', 'CryptoRank', 'TradingView', 'Decrypt', 'CoinDesk'] },
+  { id: 'gnews_en', name: 'Google News · 英文空投', url: 'https://news.google.com/rss/search?q=crypto+airdrop+when:7d&hl=en-US&gl=US&ceid=US:en', lang: 'en', cap: 6, days: 10, filter: true, kind: '快讯', google: true,
+    whitelist: ['CoinDesk', 'Cointelegraph', 'The Block', 'Decrypt', 'Crypto.news', 'BeInCrypto', 'AirdropAlert', 'Airdrops.io', 'CryptoPotato', 'Blockworks', 'DL News', 'The Defiant', 'CryptoRank', 'PANews', 'Odaily', 'AMBCrypto', 'DailyCoin', 'Bitcoin.com', 'Bitcoinist'] }
 ];
 
 function airdropKey(title) {
@@ -987,19 +1057,29 @@ async function parseAirdropFeed(fd, now, notes) {
         const x = new RegExp('<' + tagName + '>([\\s\\S]*?)<\\/' + tagName + '>').exec(blk);
         return x ? x[1] : '';
       };
-      const title = plain(get('title')).trim();
+      let title = plain(get('title')).trim();
       let link = plain(get('link')).trim();
       if (!/^https?:/.test(link)) {
         const g = /<guid[^>]*>([\s\S]*?)<\/guid>/.exec(blk);
         link = g ? plain(g[1]).trim() : '';
       }
-      let desc = plain(get('description')).trim();
+      let desc = plain(get('description')).trim().replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ');
       if (fd.lang === 'zh') desc = desc.replace(/^Odaily星球日报讯\s*/, '').replace(/^Odaily 星球日报讯\s*/, '').replace(/^PANews\s*\d+月\d+日消息[，,]?\s*/, '');
+      const sm = /<source[^>]*>([\s\S]*?)<\/source>/.exec(blk);
+      const gsrc = sm ? plain(sm[1]).trim() : '';
+      let src = fd.name;
+      if (fd.google) {
+        if (!gsrc) continue;
+        if (fd.whitelist && !fd.whitelist.some(function (w) { return gsrc.toLowerCase() === w.toLowerCase(); })) continue;
+        src = gsrc;
+        const tail = new RegExp('\\s*-\\s*' + gsrc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$');
+        title = title.replace(tail, '').trim();
+      }
       const pub = Date.parse(get('pubDate'));
       if (!title || !isFinite(pub) || pub - now > 30 * 60000) continue;
       if (now - pub > fd.days * 86400e3) continue;
-      if (fd.filter && !(/空投|airdrop|白名单|测试网|测试币|领取|\bTGE\b/i.test(title) || /空投|airdrop/i.test(title + ' ' + desc))) continue;
-      items.push({ pub: pub, title: title, desc: desc, link: link });
+      if (fd.filter && !(/空投|airdrop|白名单|测试网|测试币|领取|\bTGE\b/i.test(title) || (!fd.titleOnly && /空投|airdrop/i.test(title + ' ' + desc)))) continue;
+      items.push({ pub: pub, title: title, desc: desc, link: link, src: src });
     }
     items.sort(function (a, b) { return b.pub - a.pub; });
     const cut = items.slice(0, fd.cap);
@@ -1012,7 +1092,7 @@ async function parseAirdropFeed(fd, now, notes) {
         title: x.title.slice(0, 140),
         desc: x.desc && x.desc !== x.title ? x.desc.slice(0, 140) : '',
         url: /^https?:/.test(x.link) ? x.link : '',
-        src: fd.name,
+        src: x.src,
         lang: fd.lang,
         kind: fd.kind
       };
@@ -1096,8 +1176,9 @@ async function translateSegments(segs, notes, env) {
 
 export async function liveAirdrops(env) {
   const now = Date.now(), z = shanghai(now), notes = [];
-  const [village, feedLists] = await Promise.all([
+  const [village, llama, feedLists] = await Promise.all([
     fetchAirdropVillage(notes),
+    fetchDefiLlama(notes),
     Promise.all(AIRDROP_FEEDS.map(function (fd) { return parseAirdropFeed(fd, now, notes); }))
   ]);
   const merged = [];
@@ -1140,12 +1221,12 @@ export async function liveAirdrops(env) {
   }
 
   return {
-    src: 'AirdropVillage · 公开 RSS（云端聚合 · 英文已译中文）',
+    src: 'AirdropVillage · DeFiLlama · AirdropAlert · 公开 RSS（云端聚合 · 英文已译中文）',
     at: now,
     data: {
       at: now,
       updatedAt: z.stamp + ' UTC+8',
-      lists: { village: village },
+      lists: { village: village, llama: llama },
       news: news,
       diag: notes.join(' · ')
     }

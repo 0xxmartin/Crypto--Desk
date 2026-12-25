@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   空投视图 — 活跃空投列表（AirdropVillage / AirdropAlert）+ 空投资讯（RSS）
+   空投视图 — 活跃/潜在空投清单（AirdropVillage + DeFiLlama）+ 空投资讯（7 个 RSS 源）
    数据由 Cloudflare 边缘 /api/live?t=airdrop 聚合。云端 KV + 浏览器本地缓存均为 24 小时，
    一天只抓取一次；手动点「刷新」才强制重新抓取。
    仅在 http/https 下可用；本地 file:// 显示提示，不影响其他视图。
@@ -18,49 +18,75 @@ var APP = window.APP || {};
   }
   function errText(e) { return e === '本地模式' ? '本地文件模式不可用，请通过线上地址访问' : (e || ''); }
 
+  function newsSourceCount(n) {
+    var s = {};
+    n.forEach(function (x) { if (x.src) s[x.src] = 1; });
+    return Object.keys(s).length;
+  }
+
   function renderHead(d, err) {
     var el = $('#ad-head'); if (!el) return;
-    var v = (d && d.lists && d.lists.village) || [], n = (d && d.news) || [];
+    var list = (d && d.lists) || {}, v = list.village || [], l = list.llama || [], n = (d && d.news) || [];
     var zh = 0, picks = 0;
     n.forEach(function (x) { if (x.lang === 'zh') zh++; });
     v.forEach(function (x) { if (x.pick) picks++; });
+    var nsrc = newsSourceCount(n);
     var updated = d ? String(d.updatedAt || '').replace(' UTC+8', '') : '—';
     var sources = d
-      ? 'AirdropVillage ' + v.length + '（含精选 ' + picks + '）· 资讯 中文源 ' + zh + ' / 英文源已译 ' + (n.length - zh)
+      ? '目录源 AirdropVillage ' + v.length + '（精选 ' + picks + '）· DeFiLlama ' + l.length +
+        ' · 资讯 ' + nsrc + ' 家媒体（中文 ' + zh + ' / 英文已译 ' + (n.length - zh) + '）'
       : (st.loading ? '正在从云端获取空投数据…' : errText(err || '暂无数据'));
     el.innerHTML =
-      '<div class="ad-kpi"><span class="l">活跃空投</span><span class="v mono acc">' + v.length + '</span><span class="s">AirdropVillage 活跃 + 编辑精选 ' + picks + ' 个</span></div>' +
-      '<div class="ad-kpi"><span class="l">空投资讯</span><span class="v mono">' + n.length + '</span><span class="s">' + (n.length ? '中文源 ' + zh + ' · 英文源已译 ' + (n.length - zh) : '等待云端抓取') + '</span></div>' +
+      '<div class="ad-kpi"><span class="l">空投清单</span><span class="v mono acc">' + (v.length + l.length) + '</span><span class="s">AirdropVillage 活跃 ' + v.length + ' · DeFiLlama 潜在 ' + l.length + '</span></div>' +
+      '<div class="ad-kpi"><span class="l">空投资讯</span><span class="v mono">' + n.length + '</span><span class="s">' + (n.length ? nsrc + ' 家媒体 · 中文 ' + zh + ' / 英文已译 ' + (n.length - zh) : '等待云端抓取') + '</span></div>' +
       '<div class="ad-kpi"><span class="l">云端更新</span><span class="v mono" style="font-size:17px">' + esc(updated) + '</span><span class="s" title="' + esc(sources) + '">' + esc(sources) + '</span></div>' +
       '<div class="ad-meta-col"><button class="ad-btn" id="ad-refresh"' + (st.loading ? ' disabled' : '') + '>' + (st.loading ? '↻ 抓取中' : '↻ 强制更新') + '</button><span class="ad-upd">每日更新一次 · 本地缓存 24h · UTC+8</span></div>';
     var btn = $('#ad-refresh');
     if (btn) btn.addEventListener('click', function () { load(true); });
   }
 
+  function itemHtml(x, i, potential) {
+    var meta = [];
+    if (potential) {
+      meta.push('<span class="ad-chip src">DeFiLlama</span>');
+      var tvl = x.tvlText || (x.tvl >= 1e9 ? 'TVL $' + (x.tvl / 1e9).toFixed(2) + 'B' : x.tvl >= 1e6 ? 'TVL $' + (x.tvl / 1e6).toFixed(1) + 'M' : 'TVL —');
+      meta.push('<b>' + esc(tvl) + '</b>');
+      if (x.category) meta.push(esc(x.category));
+      if (x.chains && x.chains.length) meta.push(esc(x.chains.join(' / ')));
+    } else {
+      var diffCls = x.difficulty === '简单' ? 'easy' : x.difficulty === '中等' ? 'medium' : x.difficulty === '困难' ? 'hard' : '';
+      if (x.pick) meta.push('<span class="ad-chip pick">编辑精选</span>');
+      if (x.difficulty) meta.push('<span class="ad-chip ' + diffCls + '">' + esc(x.difficulty) + '</span>');
+      if (x.rating !== null && x.rating !== undefined) meta.push('评分 <b>' + Number(x.rating).toFixed(1) + '</b>');
+      meta.push(x.end ? '截止 ' + esc(x.end) : '无固定截止');
+    }
+    var tip = potential ? '打开项目官网（DeFiLlama 无代币协议清单，非官宣空投）' : '打开 AirdropVillage 详情（新窗口）';
+    return '<a class="ad-item" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '">' +
+      '<span class="ad-rank' + (i < 3 ? ' top' : '') + '">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
+      '<span class="ad-main"><span class="ad-nm">' + esc(x.name) +
+      (x.hot ? '<span class="ad-chip hot">热门</span>' : '') + (potential ? '<span class="ad-chip pot">潜在</span>' : '') + '</span>' +
+      '<span class="ad-meta">' + meta.join('<span class="ad-dot">·</span>') + '</span></span>' +
+      '<span class="ad-arrow">↗</span></a>';
+  }
+
   function renderList(d, err) {
     var el = $('#ad-list'); if (!el) return;
-    var list = (d && d.lists) || {}, v = list.village || [];
+    var list = (d && d.lists) || {}, v = list.village || [], l = list.llama || [];
     var h = '';
     if (v.length) {
-      h += v.map(function (x, i) {
-        var diffCls = x.difficulty === '简单' ? 'easy' : x.difficulty === '中等' ? 'medium' : x.difficulty === '困难' ? 'hard' : '';
-        var meta = [];
-        if (x.pick) meta.push('<span class="ad-chip pick">编辑精选</span>');
-        if (x.difficulty) meta.push('<span class="ad-chip ' + diffCls + '">' + esc(x.difficulty) + '</span>');
-        if (x.rating !== null && x.rating !== undefined) meta.push('评分 <b>' + Number(x.rating).toFixed(1) + '</b>');
-        meta.push(x.end ? '截止 ' + esc(x.end) : '无固定截止');
-        return '<a class="ad-item" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="打开 AirdropVillage 详情（新窗口）">' +
-          '<span class="ad-rank' + (i < 3 ? ' top' : '') + '">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
-          '<span class="ad-main"><span class="ad-nm">' + esc(x.name) + (x.hot ? '<span class="ad-chip hot">热门</span>' : '') + '</span>' +
-          '<span class="ad-meta">' + meta.join('<span class="ad-dot">·</span>') + '</span></span>' +
-          '<span class="ad-arrow">↗</span></a>';
-      }).join('');
-    } else {
+      h += '<div class="ad-sub">活跃空投 · AirdropVillage（社区目录）</div>';
+      h += v.map(function (x, i) { return itemHtml(x, i, false); }).join('');
+    }
+    if (l.length) {
+      h += '<div class="ad-sub">潜在空投 · DeFiLlama 无代币协议（非官宣）<a href="https://defillama.com/airdrops" target="_blank" rel="noopener noreferrer">数据页 ↗</a></div>';
+      h += l.map(function (x, i) { return itemHtml(x, i, true); }).join('');
+    }
+    if (!v.length && !l.length) {
       h += '<div class="empty" style="padding:26px 10px"><div class="ic">◌</div>暂未取得活跃空投列表' + (err && !st.loading ? '<br><span style="font-size:10px">' + esc(errText(err)) + '</span>' : '') + '</div>';
     }
     el.innerHTML = h;
     var ls = $('#ad-list-src');
-    if (ls) ls.textContent = d ? ('AirdropVillage 活跃 + 精选 ' + v.length + ' 个 · 社区来源，仅供信息参考') : '—';
+    if (ls) ls.textContent = d ? ('2 个目录源 · ' + v.length + ' 活跃 + ' + l.length + ' 潜在 · 仅供信息参考') : '—';
   }
 
   function renderNews(d, err) {
@@ -84,7 +110,7 @@ var APP = window.APP || {};
       }).join('');
     }
     var ns = $('#ad-news-src');
-    if (ns) ns.textContent = d ? (n.length ? n.length + ' 条 · 公开 RSS / 标签源' : '暂无') : '—';
+    if (ns) ns.textContent = d ? (n.length ? n.length + ' 条 · ' + newsSourceCount(n) + ' 家媒体' : '暂无') : '—';
   }
 
   function render() {

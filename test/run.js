@@ -2,7 +2,7 @@
 const { spawnSync } = require('child_process'); const path = require('path'); const os = require('os');
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const ROOT = path.resolve(__dirname, '..').replace(/\\/g, '/');
-const args0 = ['--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--window-size=1920,1080', '--virtual-time-budget=30000'];
+const args0 = ['--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--window-size=1920,1080', '--virtual-time-budget=90000'];
 const av = process.argv.slice(2), shots = av[0] === '--shots', steps = shots ? av.slice(1) : av;
 for (const st of steps) {
   const base = args0.concat(['--user-data-dir=' + os.tmpdir() + '/hyws-' + st + '-' + Date.now()]);

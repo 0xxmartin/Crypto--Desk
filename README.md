@@ -23,7 +23,7 @@
 | 行情（market） | 现货行情、K 线、多交易所报价 |
 | 衍生品（deriv） | 资金费率、未平仓量、多空比、基差及历史图表 |
 | 链上（chain） | 链上恐慌数据、网络指标 |
-| 空投（airdrop） | 活跃空投与空投资讯（每日更新，英文自动译中文） |
+| 空投（airdrop） | 活跃/潜在空投清单（AirdropVillage、DeFiLlama）与 7 路资讯源（每日更新，英文自动译中文） |
 | 交易计划（plan） | 触发信号、目标价、情景与评级区间 |
 | 观点（call） | 研究观点，引用实时资讯生成 |
 | 模型（model） | Excel 估值模型：三法加权目标价、情景、敏感性 |
@@ -114,6 +114,10 @@ cd worker && echo "你的RUN_KEY" | npx wrangler secret put RUN_KEY
 ## 数据说明
 
 所有行情与链上数据来自公开接口，非投资建议。资金费率每 8 小时结算一次，部分衍生品指标每小时更新；空投每日抓取一次。页面前台定时轮询，数据随时间自动推进。
+
+空投来源（均为免密钥公开源，云端自动抓取并按项目/标题去重）：
+- 清单：AirdropVillage（活跃空投 + 编辑精选）、DeFiLlama（无代币 DeFi 协议，按 TVL 排序，标注「潜在空投」，非项目官宣）
+- 资讯：PANews、Odaily 星球日报、crypto.news · Airdrop、Airdrops.io、AirdropAlert，以及 Google News 中/英文空投定向聚合（仅保留一线加密媒体白名单）
 
 ---
 
