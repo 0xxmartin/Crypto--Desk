@@ -317,12 +317,19 @@
         };
         A.Arb.state.snap = snap;
         A.Arb.state.cfg.taker = 0.0005; A.Arb.state.cfg.slip = 0.0002; A.Arb.state.cfg.withdrawUsd = 9;
+        A.Arb.state.fundingHist = { pair: 'BTC', src: 'mock', data: Array.from({ length: 24 }, function (_, i) { return { t: Date.now() - (23 - i) * 28800000, r: i % 7 === 0 ? -0.00005 : 0.0001 }; }) };
+        A.Arb.state.contracts = { BTC: { mark: 47185.9, funding: 0.0001 }, ETH: { mark: 1580, funding: -0.00005 }, SOL: { mark: 61.7, funding: 0.0002 } };
         A.Arb.render();
         var m = A.Arb.metrics(snap);
         log.push('arbCards=' + qa('#arb-monitor .arb-mcard').length + ' ex=' + qa('#arb-detail .arb-ex').length +
+          ' fhBars=' + qa('#arb-fh .fh-bar').length + ' scanRows=' + qa('#arb-scan .sr[data-arb-pair]').length +
           ' carryAnn=' + m.netCarryAnn.toFixed(2) + ' be=' + m.breakevenDays.toFixed(1) +
           ' crossNet=' + m.crossNetPct.toFixed(3) + ' monitor=' + txt('#arb-monitor', 120));
         if (qa('#arb-monitor .arb-mcard').length !== 3 || qa('#arb-detail .arb-ex').length !== 3) throw new Error('arb cards missing');
+        if (qa('#arb-fh .fh-bar').length !== 24 || qa('#arb-scan .sr[data-arb-pair]').length < 3) throw new Error('arb extra panels missing');
+        if (qa('#arb-scan .sr[data-arb-pair]')[0].dataset.arbPair !== 'SOL') throw new Error('arb scan sort wrong');
+        var realContracts = await C.arbContracts();
+        log.push('arbContracts=' + (realContracts ? Object.keys(realContracts).length : 'null') + ' hasBTC=' + !!(realContracts && realContracts.BTC));
         if (Math.abs(m.fundingAnn - 10.95) > 0.01 || Math.abs(m.roundPct - 0.28) > 0.001) throw new Error('arb metrics wrong');
         if (Math.abs(m.crossNetPct - (-0.0904)) > 0.002) throw new Error('arb cross spread cost wrong');
         // 开仓：买现 + 空期，名义 100U × 10× = 1000U

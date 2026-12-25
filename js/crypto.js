@@ -519,6 +519,24 @@ var CRYPTO = (function () {
     });
   }
 
+  /* 全所永续合约快照（一次请求拿全部交易对的标记价/资金费率/下次结算时间） */
+  function arbContracts() {
+    return get('https://api.gateio.ws/api/v4/futures/usdt/contracts', 8000).then(function (j) {
+      if (!Array.isArray(j)) return null;
+      var out = {};
+      j.forEach(function (x) {
+        if (!x || !x.name || x.name.slice(-5) !== '_USDT') return;
+        var m = num(x.mark_price), f = num(x.funding_rate);
+        if (!m || f === null) return;
+        out[x.name.slice(0, -5)] = {
+          mark: m, index: num(x.index_price), funding: f,
+          nextFunding: x.funding_next_apply ? +x.funding_next_apply * 1000 : null
+        };
+      });
+      return out;
+    }).catch(function () { return null; });
+  }
+
   /* ---------- 状态登记（供 UI 显示时效） ---------- */
   function mark(name, res) {
     state.feeds[name] = { ok: !!(res && res.ok), src: res && res.src || null, at: res && res.at || null, cached: !!(res && res.cached), err: res && res.err || null };
@@ -541,6 +559,6 @@ var CRYPTO = (function () {
     longShort: longShort, oiHistory: oiHistory, takerRatio: takerRatio, fearGreed: fearGreed,
     deriv: deriv, panic: panic, airdrop: airdrop,
     mark: mark, feed: feed, cacheGet: cacheGet, streamPrices: streamPrices, streamPrice: streamPrice,
-    arbSnapshot: arbSnapshot
+    arbSnapshot: arbSnapshot, arbContracts: arbContracts
   };
 })();

@@ -26,6 +26,8 @@ var APP = window.APP || {};
       stress: false        // 压力测试：后续资金费按负值结算
     },
     snap: null,            // 最新套利快照（不持久化）
+    fundingHist: null,     // 当前交易对近 24 期真实资金费率历史（不持久化）
+    contracts: null,       // Gate 全所永续合约费率/标记价快照（不持久化）
     positions: [], history: [], log: [], seq: 1
   };
 
@@ -110,12 +112,23 @@ var APP = window.APP || {};
     });
   }
 
-  /* ---------- 刷新快照 ---------- */
+  /* ---------- 刷新快照（盘口 + 费率历史 + 全所合约扫描） ---------- */
+  function loadHist() {
+    if (!D() || !D().fundingHistory) return Promise.resolve(null);
+    return D().fundingHistory(pair(), 24).then(function (r) {
+      if (r && r.ok && Array.isArray(r.data)) st.fundingHist = { pair: pair(), data: r.data.slice(-24), src: r.src, at: r.at || Date.now() };
+      return st.fundingHist;
+    }).catch(function () { return st.fundingHist; });
+  }
+  function loadContracts() {
+    if (!D() || !D().arbContracts) return Promise.resolve(null);
+    return D().arbContracts().then(function (o) { if (o) st.contracts = o; return st.contracts; }).catch(function () { return st.contracts; });
+  }
   function refresh() {
     if (!D() || !D().arbSnapshot) return Promise.resolve(null);
-    return D().arbSnapshot(pair()).then(function (s) {
-      st.snap = s;
-      return settleFunding().then(function () { render(); return s; });
+    return Promise.all([D().arbSnapshot(pair()), loadHist(), loadContracts()]).then(function (rs) {
+      st.snap = rs[0];
+      return settleFunding().then(function () { render(); return st.snap; });
     });
   }
 
@@ -270,9 +283,22 @@ var APP = window.APP || {};
         '<div class="ah-d">现货 ' + (h.legSpot >= 0 ? '+' : '−') + fUSD(Math.abs(h.legSpot)) + ' · 永续 ' + (h.legPerp >= 0 ? '+' : '−') + fUSD(Math.abs(h.legPerp)) + ' · 资金费 ' + (h.fund >= 0 ? '+' : '−') + fUSD(Math.abs(h.fund)) + ' · 手续费 −' + fUSD(h.fee) + ' · 滑点 −' + fUSD(h.slip) + (h.withdraw ? ' · 提币 −' + fUSD(h.withdraw) : '') + '</div></div>';
     }).join('') : '<div class="arb-empty">套利盘暂无平仓记录</div>';
     var logHtml = st.log.length ? st.log.slice(0, 12).map(function (e) { return '<div class="bl-row"><span class="bl-t">' + hm(e.t) + '</span><span class="bl-m ' + (e.c || '') + '">' + esc(e.m) + '</span></div>'; }).join('') : '<div class="arb-empty">暂无事件</div>';
+    var snap = st.snap, quick = '';
+    if (m) {
+      var verdict = m.carryGrade === 'good' ? '净 Carry 已达 ' + cfg.carryMin + '% 阈值，可考虑模拟开仓'
+        : m.carryGrade === 'watch' ? '净 Carry 已转正，但低于 ' + cfg.carryMin + '% 阈值，继续观察'
+        : m.netCarryAnn === null ? '暂缺资金费率数据'
+        : '净 Carry 为负或不足以覆盖开平成本，暂不具备套利优势';
+      quick = '<div class="arb-sec"><span class="arb-t">机会速览 · 当前判定</span><span class="arb-n">' +
+        (snap && snap.perp && snap.perp.nextFunding ? '下次结算 ' + hm(snap.perp.nextFunding) : '实时') + '</span></div>' +
+        '<div class="arb-kv">' +
+        '<div><span>费率年化</span><b class="mono ' + (m.fundingAnn !== null ? cls(m.fundingAnn) : '') + '">' + (m.fundingAnn !== null ? m.fundingAnn.toFixed(2) + '%' : '—') + '</b></div>' +
+        '<div><span>回本天数</span><b class="mono">' + (m.breakevenDays !== null ? m.breakevenDays.toFixed(1) + ' 天' : '不可回本') + '</b></div>' +
+        '</div><div class="arb-rule">' + verdict + '。一轮开平成本 ' + m.roundPct.toFixed(2) + '%，按 ' + cfg.holdDays + ' 天持仓摊销 ' + (m.roundPct * 365 / Math.max(1, cfg.holdDays)).toFixed(1) + '%/年。</div>';
+    }
     el.innerHTML = cfgRow + cfgTip() +
       '<div class="arb-sec"><span class="arb-t">套利持仓（现货 + 永续双腿）</span><span class="arb-n">' + st.positions.length + ' 笔</span></div>' +
-      '<div class="arb-poslist">' + posHtml + '</div>' +
+      '<div class="arb-poslist">' + posHtml + '</div>' + quick +
       '<div class="arb-sec"><span class="arb-t">平仓记录 · 收益拆解</span><span class="arb-n">' + st.history.length + ' 笔</span></div>' +
       '<div class="arb-hist">' + histHtml + '</div>' +
       '<div class="arb-sec"><span class="arb-t">资金费与交易日志</span><span class="arb-n">最近 12 条</span></div>' +
@@ -294,12 +320,96 @@ var APP = window.APP || {};
   }
   function cfgTip() { return '<div class="arb-rule">单边 taker / 提币费 / 杠杆仅影响模拟核算；开启「费率反转压测」后，后续资金费按负费率结算以检验抗反转能力。</div>'; }
 
+  /* ---------- 资金费率历史柱图 + 费率敏感度测算 ---------- */
+  function renderHist() {
+    var el = $('#arb-fh'); if (!el) return;
+    var asof = $('#arb-fh-asof');
+    var fh = st.fundingHist, data = fh && fh.pair === pair() && fh.data ? fh.data : [];
+    if (asof) asof.textContent = data.length ? pair() + ' · 近 ' + data.length + ' 期 · ' + (fh.src || '公开行情') : '等待费率历史';
+    var bars = '', stats = '<div class="arb-empty">暂无资金费率历史</div>', sens = '';
+    if (data.length) {
+      var vals = data.map(function (x) { return isFinite(x.r) ? x.r * 100 : 0; });
+      var maxP = Math.max(0.0001, Math.max.apply(null, vals)), minN = Math.min(0, Math.min.apply(null, vals));
+      var span = maxP - minN || 0.0001, base = maxP / span * 100;
+      bars = '<div class="fh-zero" style="top:' + base.toFixed(2) + '%"></div><div class="fh-inner">' + vals.map(function (v) {
+        var h = Math.max(1, Math.abs(v) / span * 100);
+        var sty = v >= 0 ? 'bottom:' + (100 - base).toFixed(2) + '%;height:' + h.toFixed(2) + '%'
+          : 'top:' + base.toFixed(2) + '%;height:' + h.toFixed(2) + '%';
+        return '<div class="fh-col"><div class="fh-bar ' + (v >= 0 ? 'pos' : 'neg') + '" style="' + sty + '" title="' + pct(v, 4) + '"></div></div>';
+      }).join('') + '</div>';
+      var avg = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+      var neg = vals.filter(function (v) { return v < 0; }).length;
+      var cum = vals.reduce(function (a, b) { return a + b; }, 0);
+      stats = '<div class="fh-stats">' +
+        '<div><span>均值 / 8h</span><b class="mono ' + cls(avg) + '">' + pct(avg, 4) + '</b></div>' +
+        '<div><span>最高 / 最低</span><b class="mono">' + pct(maxP, 4) + ' / ' + pct(minN, 4) + '</b></div>' +
+        '<div><span>负费率期数</span><b class="mono ' + (neg ? 'down' : 'up') + '">' + neg + ' / ' + vals.length + '</b></div>' +
+        '<div><span>区间累计</span><b class="mono ' + cls(cum) + '">' + pct(cum, 3) + '</b></div>' +
+        '</div>';
+      var m = metrics(st.snap), roundPct = m ? m.roundPct : (4 * st.cfg.taker + 4 * st.cfg.slip) * 100;
+      var costAnn = roundPct * 365 / Math.max(1, st.cfg.holdDays);
+      sens = '<div class="arb-sec"><span class="arb-t">费率敏感度 · 达到门槛所需费率</span><span class="arb-n">按 ' + st.cfg.holdDays + ' 天持仓 / 成本 ' + roundPct.toFixed(2) + '%</span></div>' +
+        '<div class="arb-sens"><div class="sr hd"><span>费率 / 8h</span><span>年化</span><span>净 Carry</span><span>判定</span></div>' +
+        [0.01, 0.015, 0.02, 0.03, 0.05].map(function (r) {
+          var ann = r * 3 * 365, net = ann - costAnn;
+          return '<div class="sr"><span class="mono">' + r.toFixed(3) + '%</span><span class="mono">' + ann.toFixed(1) + '%</span>' +
+            '<span class="mono ' + cls(net) + '">' + (net >= 0 ? '+' : '') + net.toFixed(1) + '%</span>' +
+            '<span class="mono ' + (net >= st.cfg.carryMin ? 'up' : net >= 5 ? 'neu' : 'down') + '">' + (net >= st.cfg.carryMin ? '达阈值' : net >= 5 ? '可关注' : '无优势') + '</span></div>';
+        }).join('') + '</div>';
+    }
+    el.innerHTML = '<div class="fh-bars">' + (bars || '<div class="arb-empty" style="margin:auto">等待数据</div>') + '</div>' + stats + sens;
+  }
+
+  /* ---------- 全自选套利扫描：按净 Carry 排序，点击切换交易对 ---------- */
+  function renderScan() {
+    var el = $('#arb-scan'); if (!el) return;
+    var asof = $('#arb-scan-asof');
+    var list = D() && DATA && DATA.stocks ? DATA.stocks : [];
+    var S = C() && C().S ? C().S : {};
+    var m = metrics(st.snap), roundPct = m ? m.roundPct : (4 * st.cfg.taker + 4 * st.cfg.slip) * 100;
+    var costAnn = roundPct * 365 / Math.max(1, st.cfg.holdDays);
+    var rows = list.map(function (x) {
+      var c = st.contracts && st.contracts[x.t];
+      var spot = (S.quotes && S.quotes[x.t] && S.quotes[x.t].p) || x.p;
+      var f = c && isFinite(c.funding) ? c.funding : null;
+      var ann = f === null ? null : f * 3 * 365 * 100;
+      var basis = c && isFinite(c.mark) && spot ? (c.mark - spot) / spot * 100 : null;
+      var net = ann === null ? null : ann - costAnn;
+      var grade = net === null ? 'none' : net >= st.cfg.carryMin ? 'good' : net >= 5 ? 'watch' : 'none';
+      return { t: x.t, f: f, ann: ann, basis: basis, net: net, grade: grade };
+    }).filter(function (r) { return r.ann !== null; }).sort(function (a, b) { return b.net - a.net; });
+    if (asof) asof.textContent = st.contracts ? list.length + ' 个自选 · Gate 永续 · 按净 Carry 排序' : '等待合约费率';
+    var html = '<div class="arb-scan-tbl"><div class="sr hd"><span>交易对</span><span>费率 / 8h</span><span>年化</span><span>基差</span><span>净 Carry</span><span>判定</span></div>' +
+      (rows.length ? rows.map(function (r) {
+        return '<div class="sr' + (r.t === pair() ? ' cur' : '') + '" data-arb-pair="' + esc(r.t) + '" title="点击切换到 ' + esc(r.t) + '">' +
+          '<b>' + esc(r.t) + '</b>' +
+          '<span class="mono ' + cls(r.f) + '">' + pct(r.f * 100, 4) + '</span>' +
+          '<span class="mono">' + r.ann.toFixed(1) + '%</span>' +
+          '<span class="mono">' + (r.basis === null ? '—' : (r.basis >= 0 ? '+' : '') + r.basis.toFixed(3) + '%') + '</span>' +
+          '<span class="mono ' + cls(r.net) + '">' + (r.net >= 0 ? '+' : '') + r.net.toFixed(1) + '%</span>' +
+          '<span><span class="arb-tag ' + r.grade + '">' + (r.grade === 'good' ? '达阈值' : r.grade === 'watch' ? '可关注' : '无优势') + '</span></span>' +
+          '</div>';
+      }).join('') : '<div class="arb-empty">暂无自选合约费率数据</div>') + '</div>' +
+      '<div class="arb-rule">净 Carry = 费率年化 − 一轮开平成本按 ' + st.cfg.holdDays + ' 天摊销（当前 ' + costAnn.toFixed(1) + '%/年）；基差为永续标记价相对现货现价，正值（升水）有利。点击任一行切换监控与模拟盘交易对。</div>';
+    el.innerHTML = html;
+    $$('#arb-scan .sr[data-arb-pair]').forEach(function (row) {
+      row.addEventListener('click', function () {
+        var t = row.dataset.arbPair;
+        if (t === pair()) return;
+        if (C() && C().setPair) C().setPair(t);
+        refresh();
+      });
+    });
+  }
+
   function render() {
     if (!$('#arb-monitor')) return;
     var snap = st.snap, m = metrics(snap);
     renderMonitor(m, snap);
     renderDetail(m, snap);
     renderSim(m);
+    renderHist();
+    renderScan();
   }
 
   function tick() { return refresh(); }

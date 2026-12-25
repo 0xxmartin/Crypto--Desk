@@ -228,6 +228,16 @@ try { if (localStorage.getItem('btc-desk-theme') === 'dark') { document.body.cla
               <div class="arb-sim" id="arb-sim"></div>
             </div>
           </div>
+          <div class="arb-extra">
+            <div class="card" id="arb-hist-card">
+              <div class="card-h"><span class="t">资金费率历史 · 近 24 期</span><span class="s" id="arb-fh-asof">—</span></div>
+              <div class="arb-fh" id="arb-fh"></div>
+            </div>
+            <div class="card" id="arb-scan-card">
+              <div class="card-h"><span class="t">全自选套利扫描 · 净 Carry 排行</span><span class="s" id="arb-scan-asof">—</span></div>
+              <div class="arb-scan" id="arb-scan"></div>
+            </div>
+          </div>
         </section>
 
         <!-- 观点 -->
