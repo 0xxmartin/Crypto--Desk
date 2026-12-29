@@ -1115,15 +1115,18 @@ async function fetchIcoDrops(notes) {
 }
 
 const AIRDROP_TITLE_KW = /空投|airdrop|白名单|whitelist|测试网|testnet|TGE|token generation|积分|points|claim|eligibility/i;
+// 资讯只保留近 30 天内的内容，总量控制在 14 条以内（页面资讯区为窄栏）
+const AIRDROP_NEWS_DAYS = 30;
+const AIRDROP_NEWS_MAX = 14;
 const AIRDROP_FEEDS = [
-  { id: 'panews', name: 'PANews', url: 'https://www.panewslab.com/zh/rss/newsflash.xml', lang: 'zh', cap: 6, days: 7, filter: true, kind: '快讯' },
-  { id: 'odaily', name: 'Odaily 星球日报', url: 'https://rss.odaily.news/rss/newsflash', lang: 'zh', cap: 4, days: 7, filter: true, kind: '快讯' },
-  { id: 'cryptonews', name: 'crypto.news · Airdrop', url: 'https://crypto.news/tag/airdrop/feed/', lang: 'en', cap: 8, days: 120, filter: false, kind: '指南' },
-  { id: 'airdropsio', name: 'Airdrops.io', url: 'https://airdrops.io/feed/', lang: 'en', cap: 5, days: 200, filter: false, kind: '指南' },
-  { id: 'airdropalert', name: 'AirdropAlert', url: 'https://airdropalert.com/feed/', lang: 'en', cap: 5, days: 120, filter: true, titleOnly: true, kind: '指南' },
-  { id: 'gnews_zh', name: 'Google News · 中文空投', url: 'https://news.google.com/rss/search?q=%E5%8A%A0%E5%AF%86%E7%A9%BA%E6%8A%95+when:7d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans', lang: 'zh', cap: 6, days: 10, filter: true, kind: '快讯', google: true,
+  { id: 'panews', name: 'PANews', url: 'https://www.panewslab.com/zh/rss/newsflash.xml', lang: 'zh', cap: 5, days: AIRDROP_NEWS_DAYS, filter: true, kind: '快讯' },
+  { id: 'odaily', name: 'Odaily 星球日报', url: 'https://rss.odaily.news/rss/newsflash', lang: 'zh', cap: 3, days: AIRDROP_NEWS_DAYS, filter: true, kind: '快讯' },
+  { id: 'cryptonews', name: 'crypto.news · Airdrop', url: 'https://crypto.news/tag/airdrop/feed/', lang: 'en', cap: 4, days: AIRDROP_NEWS_DAYS, filter: false, kind: '指南' },
+  { id: 'airdropsio', name: 'Airdrops.io', url: 'https://airdrops.io/feed/', lang: 'en', cap: 3, days: AIRDROP_NEWS_DAYS, filter: false, kind: '指南' },
+  { id: 'airdropalert', name: 'AirdropAlert', url: 'https://airdropalert.com/feed/', lang: 'en', cap: 3, days: AIRDROP_NEWS_DAYS, filter: true, titleOnly: true, kind: '指南' },
+  { id: 'gnews_zh', name: 'Google News · 中文空投', url: 'https://news.google.com/rss/search?q=%E5%8A%A0%E5%AF%86%E7%A9%BA%E6%8A%95+when:30d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans', lang: 'zh', cap: 4, days: AIRDROP_NEWS_DAYS, filter: true, kind: '快讯', google: true,
     whitelist: ['PANews', 'ForesightNews', 'Odaily', '深潮TechFlow', 'BlockBeats', '链捕手', '巴比特', '金色财经', '吴说区块链', 'Cointelegraph', 'The Block', 'CryptoRank', 'TradingView', 'Decrypt', 'CoinDesk'] },
-  { id: 'gnews_en', name: 'Google News · 英文空投', url: 'https://news.google.com/rss/search?q=crypto+airdrop+when:7d&hl=en-US&gl=US&ceid=US:en', lang: 'en', cap: 6, days: 10, filter: true, kind: '快讯', google: true,
+  { id: 'gnews_en', name: 'Google News · 英文空投', url: 'https://news.google.com/rss/search?q=crypto+airdrop+when:30d&hl=en-US&gl=US&ceid=US:en', lang: 'en', cap: 4, days: AIRDROP_NEWS_DAYS, filter: true, kind: '快讯', google: true,
     whitelist: ['CoinDesk', 'Cointelegraph', 'The Block', 'Decrypt', 'Crypto.news', 'BeInCrypto', 'AirdropAlert', 'Airdrops.io', 'CryptoPotato', 'Blockworks', 'DL News', 'The Defiant', 'CryptoRank', 'PANews', 'Odaily', 'AMBCrypto', 'DailyCoin', 'Bitcoin.com', 'Bitcoinist'] }
 ];
 
@@ -1274,7 +1277,7 @@ export async function liveAirdrops(env) {
   const seen = {}, news = [];
   merged.forEach(function (x) {
     const k = airdropKey(x.title);
-    if (!k || seen[k] || news.length >= 24) return;
+    if (!k || seen[k] || news.length >= AIRDROP_NEWS_MAX) return;
     seen[k] = 1;
     news.push({ t: x.t, title: x.title, desc: x.desc, url: x.url, src: x.src, lang: x.lang, kind: x.kind });
   });

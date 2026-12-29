@@ -148,16 +148,18 @@
 .ad-btn-row { display: flex; align-items: center; gap: 6px; }
 .ad-btn:disabled { opacity: .55; cursor: wait; }
 .ad-upd { font-size: 9px; color: var(--dim); white-space: nowrap; }
-.ad-row { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.06fr 0.94fr; gap: 12px; }
+.ad-row { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 356px; gap: 12px; }
 .ad-list-card, .ad-news-card { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.ad-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
 .ad-list { flex: 1; min-height: 0; overflow: auto; padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
-.ad-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+.ad-list + .ad-list { border-left: 1px solid var(--line); padding-left: 12px; }
 .ad-news-card { flex: 1; min-height: 0; }
 .ad-news { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px 8px; }
-.ad-tips-card { flex: 0 0 auto; }
-.ad-tips { padding: 9px 12px 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; }
-.ad-tip { display: flex; gap: 6px; font-size: 10px; line-height: 1.5; color: var(--muted); }
-.ad-tip i { font-style: normal; color: var(--green); font-weight: 800; flex: 0 0 auto; }
+.ad-news-item { display: block; padding: 8px 10px; border-radius: 11px; border: 1px solid transparent; text-decoration: none; color: var(--text); transition: background .15s, border-color .15s; }
+.ad-news-item + .ad-news-item { border-top: 1px solid var(--line); border-radius: 0; }
+/* 空投页：隐藏右侧 HY4 面板，主体两栏（左清单双列 + 右资讯窄栏） */
+#stage.airdrop-mode .body { grid-template-columns: 318px minmax(0, 1fr); }
+#stage.airdrop-mode #ai { display: none; }
 .ad-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 11px; border-radius: 11px; border: 1px solid var(--line); background: var(--w03); text-decoration: none; color: var(--text); transition: border-color .15s, background .15s, transform .15s; }
 .ad-item:hover { border-color: rgba(91,140,255,.55); background: var(--w05); transform: translateY(-1px); }
 .ad-rank { width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 9px; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--dim); background: var(--w06); }
@@ -188,7 +190,6 @@
 .ad-pill-link { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--w03); font-size: 11px; color: var(--text); text-decoration: none; transition: all .15s; }
 .ad-pill-link span { color: var(--dim); font-size: 10px; }
 .ad-pill-link:hover { border-color: rgba(91,140,255,.55); color: var(--cyan); }
-.ad-news-item { display: block; padding: 8px 10px; border-radius: 11px; border: 1px solid transparent; text-decoration: none; color: var(--text); transition: background .15s, border-color .15s; }
 .ad-news-item:hover { background: var(--w03); border-color: var(--line); }
 .ad-n-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; font-size: 9.5px; color: var(--dim); }
 .ad-n-kind { font-size: 8.5px; font-weight: 700; letter-spacing: .4px; padding: 1px 5px; border-radius: 4px; background: rgba(91,140,255,.14); color: var(--blue); }
@@ -197,10 +198,6 @@
 .ad-n-src { color: var(--cyan); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .ad-n-title { font-size: 12px; font-weight: 600; line-height: 1.45; }
 .ad-n-desc { margin-top: 2px; font-size: 10.5px; line-height: 1.5; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-@media (max-width: 1360px) {
-  .ad-head { grid-template-columns: 1fr 1fr; }
-  .ad-meta-col { flex-direction: row; align-items: center; justify-content: flex-start; }
-}
 
 /* ===================== 交易计划 · 短期交易参考 ===================== */
 .plan-row3 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }

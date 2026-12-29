@@ -118,6 +118,8 @@ var APP = window.APP || {};
     // 交易计划页：右侧「研究模式」让位给模拟盘；左侧栏与其他页面完全一致
     var stage = $('#stage'), botCard = $('#plan-row3'), host = $('#bot-aside'), vp = $('#view-plan');
     if (stage) stage.classList.toggle('plan-mode', view === 'plan');
+    // 空投页：隐藏右侧 HY4 研究面板，主体让给清单与资讯
+    if (stage) stage.classList.toggle('airdrop-mode', view === 'airdrop');
     if (botCard && host && vp) {
       if (view === 'plan' && botCard.parentNode !== host) host.appendChild(botCard);
       else if (view !== 'plan' && botCard.parentNode !== vp) vp.appendChild(botCard);

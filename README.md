@@ -130,7 +130,9 @@ cd worker && echo "你的RUN_KEY" | npx wrangler secret put RUN_KEY
 
 - **清单**：AirdropVillage（活跃空投 + 编辑精选）、DeFiLlama（无代币 DeFi 协议，按 TVL 排序，标注「潜在空投」，非项目官宣）
 - **代币销售监控**：ICO Drops 的「Active」（含 Possible Retrodrop / Incentivized Activities / IDO / IEO）与「Upcoming ICO」（即将 TGE / 代币销售，含轮次、募集额、估值、分类、链与投资方），作为 CryptoRank `/zh/upcoming-ico` 的免密钥同类替代；页面顶部保留 CryptoRank 手动查看入口（其全站 Cloudflare 人机验证且 API v3 需付费密钥，无法自动抓取）
-- **资讯**：PANews、Odaily 星球日报、crypto.news · Airdrop、Airdrops.io、AirdropAlert，以及 Google News 中/英文空投定向聚合（仅保留一线加密媒体白名单）
+- **资讯**：PANews、Odaily 星球日报、crypto.news · Airdrop、Airdrops.io、AirdropAlert，以及 Google News 中/英文空投定向聚合（仅保留一线加密媒体白名单）；**只保留近 30 天内内容，总量上限 14 条**
+
+空投页布局：左侧栏与其他页面一致；主体为「清单双列（左：活跃空投 + DeFiLlama 潜在；右：ICO Drops 活跃 + 即将 TGE）+ 右侧资讯窄栏」，该页隐藏 HY4 研究面板与安全提示卡。
 
 模拟盘与套利盘均为**虚拟资金推演**，只读公开行情，不连接交易所下单，不涉及真实资产；空投信息为公开资讯聚合，不构成参与建议。
 

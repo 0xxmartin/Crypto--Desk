@@ -41,7 +41,7 @@ var APP = window.APP || {};
     el.innerHTML =
       '<div class="ad-kpi"><span class="l">空投清单</span><span class="v mono acc">' + (v.length + l.length) + '</span><span class="s">AirdropVillage 活跃 ' + v.length + ' · DeFiLlama 潜在 ' + l.length + '</span></div>' +
       '<div class="ad-kpi"><span class="l">销售监控</span><span class="v mono">' + (act.length + ico.length) + '</span><span class="s">ICO Drops 活跃 ' + act.length + ' · 即将 TGE ' + ico.length + '</span></div>' +
-      '<div class="ad-kpi"><span class="l">空投资讯</span><span class="v mono">' + n.length + '</span><span class="s">' + (n.length ? nsrc + ' 家媒体 · 中文 ' + zh + ' / 英文已译 ' + (n.length - zh) : '等待云端抓取') + '</span></div>' +
+      '<div class="ad-kpi"><span class="l">空投资讯</span><span class="v mono">' + n.length + '</span><span class="s">' + (n.length ? '近 30 天 · ' + nsrc + ' 家媒体 · 中文 ' + zh + ' / 英文已译 ' + (n.length - zh) : '等待云端抓取') + '</span></div>' +
       '<div class="ad-kpi"><span class="l">云端更新</span><span class="v mono" style="font-size:17px">' + esc(updated) + '</span><span class="s" title="' + esc(sources) + '">' + esc(sources) + '</span></div>' +
       '<div class="ad-meta-col"><div class="ad-btn-row"><a class="ad-btn" href="https://cryptorank.io/zh/upcoming-ico" target="_blank" rel="noopener noreferrer" title="CryptoRank 全站 Cloudflare 验证，需手动打开查看">CryptoRank ↗</a><button class="ad-btn" id="ad-refresh"' + (st.loading ? ' disabled' : '') + '>' + (st.loading ? '↻ 抓取中' : '↻ 强制更新') + '</button></div><span class="ad-upd">每日更新一次 · 本地缓存 24h · UTC+8</span></div>';
     var btn = $('#ad-refresh');
@@ -97,31 +97,37 @@ var APP = window.APP || {};
       '<span class="ad-arrow">↗</span></a>';
   }
 
+  function subHtml(title, href, label) {
+    return '<div class="ad-sub">' + esc(title) +
+      (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(label || '数据页 ↗') + '</a>' : '') + '</div>';
+  }
+
   function renderList(d, err) {
-    var el = $('#ad-list'); if (!el) return;
+    var colA = $('#ad-list'), colB = $('#ad-list2'); if (!colA) return;
     var list = (d && d.lists) || {}, v = list.village || [], l = list.llama || [],
       act = list.active || [], ico = list.ico || [];
-    var h = '';
+    var h1 = '', h2 = '';
     if (v.length) {
-      h += '<div class="ad-sub">活跃空投 · AirdropVillage（社区目录）</div>';
-      h += v.map(function (x, i) { return itemHtml(x, i, false); }).join('');
+      h1 += subHtml('活跃空投 · AirdropVillage（社区目录）');
+      h1 += v.map(function (x, i) { return itemHtml(x, i, false); }).join('');
     }
     if (l.length) {
-      h += '<div class="ad-sub">潜在空投 · DeFiLlama 无代币协议（非官宣）<a href="https://defillama.com/airdrops" target="_blank" rel="noopener noreferrer">数据页 ↗</a></div>';
-      h += l.map(function (x, i) { return itemHtml(x, i, true); }).join('');
+      h1 += subHtml('潜在空投 · DeFiLlama 无代币协议（非官宣）', 'https://defillama.com/airdrops');
+      h1 += l.map(function (x, i) { return itemHtml(x, i, true); }).join('');
     }
     if (act.length) {
-      h += '<div class="ad-sub">代币销售 / 激励活动 · ICO Drops 活跃<a href="https://icodrops.com/category/active-ico/" target="_blank" rel="noopener noreferrer">数据页 ↗</a></div>';
-      h += act.map(icoItemHtml).join('');
+      h2 += subHtml('代币销售 / 激励活动 · ICO Drops 活跃', 'https://icodrops.com/category/active-ico/');
+      h2 += act.map(icoItemHtml).join('');
     }
     if (ico.length) {
-      h += '<div class="ad-sub">即将 TGE / 代币销售 · ICO Drops（对应 CryptoRank Upcoming ICO）<a href="https://cryptorank.io/zh/upcoming-ico" target="_blank" rel="noopener noreferrer">CryptoRank ↗</a></div>';
-      h += ico.map(icoItemHtml).join('');
+      h2 += subHtml('即将 TGE / 代币销售 · ICO Drops（对应 CryptoRank Upcoming ICO）', 'https://cryptorank.io/zh/upcoming-ico', 'CryptoRank ↗');
+      h2 += ico.map(icoItemHtml).join('');
     }
-    if (!v.length && !l.length && !act.length && !ico.length) {
-      h += '<div class="empty" style="padding:26px 10px"><div class="ic">◌</div>暂未取得活跃空投列表' + (err && !st.loading ? '<br><span style="font-size:10px">' + esc(errText(err)) + '</span>' : '') + '</div>';
+    if (!h1 && !h2) {
+      h1 = '<div class="empty" style="padding:26px 10px"><div class="ic">◌</div>暂未取得活跃空投列表' + (err && !st.loading ? '<br><span style="font-size:10px">' + esc(errText(err)) + '</span>' : '') + '</div>';
     }
-    el.innerHTML = h;
+    colA.innerHTML = h1;
+    if (colB) colB.innerHTML = h2;
     var ls = $('#ad-list-src');
     if (ls) ls.textContent = d ? ('4 组清单 · 目录 ' + (v.length + l.length) + ' + 销售监控 ' + (act.length + ico.length) + ' · 仅供信息参考') : '—';
   }
@@ -147,7 +153,7 @@ var APP = window.APP || {};
       }).join('');
     }
     var ns = $('#ad-news-src');
-    if (ns) ns.textContent = d ? (n.length ? n.length + ' 条 · ' + newsSourceCount(n) + ' 家媒体' : '暂无') : '—';
+    if (ns) ns.textContent = d ? (n.length ? '近 30 天 · ' + n.length + ' 条 · ' + newsSourceCount(n) + ' 家媒体' : '暂无') : '—';
   }
 
   function render() {

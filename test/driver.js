@@ -48,11 +48,14 @@
         A.go('airdrop');
         await wait(400);
         log.push('adHead=' + txt('#ad-head', 200) + ' listSrc=' + txt('#ad-list-src') + ' newsSrc=' + txt('#ad-news-src'));
-        log.push('adSubs=' + qa('#ad-list .ad-sub').length + ' adItems=' + qa('#ad-list .ad-item').length + ' srcChips=' + qa('#ad-list .ad-chip.src').length + ' crLink=' + !!q('#ad-head a[href*="cryptorank.io"]'));
-        if (qa('#ad-list .ad-sub').length !== 4 || qa('#ad-list .ad-item').length !== 4) throw new Error('airdrop groups missing');
-        if (qa('#ad-list .ad-chip.src')[0].textContent !== 'DeFiLlama') throw new Error('airdrop source chip missing');
-        if (!qa('#ad-list .ad-chip.pot').length || !q('#ad-head a[href*="cryptorank.io"]')) throw new Error('ico monitor missing');
+        log.push('adSubs=' + qa('#ad-list .ad-sub').length + ' adItems=' + qa('#ad-list .ad-item').length + ' col2Items=' + qa('#ad-list2 .ad-item').length + ' srcChips=' + qa('.ad-chip.src').length + ' crLink=' + !!q('#ad-head a[href*="cryptorank.io"]'));
+        log.push('aiHidden=' + (getComputedStyle(q('#ai')).display === 'none') + ' tips=' + qa('.ad-tips-card').length + ' newsW=' + Math.round(q('#ad-news').getBoundingClientRect().width) + ' listW=' + Math.round(q('#ad-list').getBoundingClientRect().width));
+        if (qa('#ad-list .ad-sub').length !== 2 || qa('#ad-list .ad-item').length !== 2 || qa('#ad-list2 .ad-item').length !== 2) throw new Error('airdrop groups missing');
+        if (qa('.ad-chip.src')[0].textContent !== 'DeFiLlama') throw new Error('airdrop source chip missing');
+        if (!qa('#ad-list2 .ad-chip.pot').length || !q('#ad-head a[href*="cryptorank.io"]')) throw new Error('ico monitor missing');
         if (txt('#ad-head').indexOf('销售监控') < 0) throw new Error('sales kpi missing');
+        if (getComputedStyle(q('#ai')).display !== 'none' || qa('.ad-tips-card').length) throw new Error('ai panel or tips still visible');
+        if (txt('#ad-news-src').indexOf('近 30 天') < 0) throw new Error('news window label missing');
         if (txt('#ad-news-src').indexOf('2 家媒体') < 0) throw new Error('news source count wrong');
       } finally { C.airdrop = orig; }
     }],
