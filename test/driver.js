@@ -35,7 +35,9 @@
             updatedAt: '2026-12-25 16:00 UTC+8',
             lists: {
               village: [{ name: 'AlphaNet', slug: 'alphanet', url: 'https://x.test/a', difficulty: '简单', status: '进行中', rating: 4.2, hot: true, pick: false, end: '2026-12-31' }],
-              llama: [{ name: 'BetaFi', slug: 'llama:betafi', url: 'https://x.test/b', src: 'DeFiLlama', kind: 'potential', status: '潜在空投', tvlText: 'TVL $12.3M', category: 'Dexs', chains: ['Ethereum', 'Base'] }]
+              llama: [{ name: 'BetaFi', slug: 'llama:betafi', url: 'https://x.test/b', src: 'DeFiLlama', kind: 'potential', status: '潜在空投', tvlText: 'TVL $12.3M', category: 'Dexs', chains: ['Ethereum', 'Base'] }],
+              active: [{ name: 'GammaDrop', ticker: 'GAM', url: 'https://x.test/c', round: 'Possible Retrodrop', date: 'from Q1, 2024', raised: '$4.02 B', preValuation: '$40 B', category: 'Prediction', chains: ['Base'], investors: ['a16z'] }],
+              ico: [{ name: 'DeltaSale', ticker: 'DLT', url: 'https://x.test/d', round: 'IDO on Launchpad', date: 'Upcoming', preValuation: '$10 M', category: 'Lending' }]
             },
             news: [
               { t: '12/25 10:00', title: '空投一', desc: '', url: 'https://x.test/1', src: 'PANews', lang: 'zh', kind: '快讯' },
@@ -46,9 +48,11 @@
         A.go('airdrop');
         await wait(400);
         log.push('adHead=' + txt('#ad-head', 200) + ' listSrc=' + txt('#ad-list-src') + ' newsSrc=' + txt('#ad-news-src'));
-        log.push('adSubs=' + qa('#ad-list .ad-sub').length + ' adItems=' + qa('#ad-list .ad-item').length + ' llamaChips=' + qa('#ad-list .ad-chip.src').length);
-        if (qa('#ad-list .ad-sub').length !== 2 || qa('#ad-list .ad-item').length !== 2) throw new Error('airdrop groups missing');
+        log.push('adSubs=' + qa('#ad-list .ad-sub').length + ' adItems=' + qa('#ad-list .ad-item').length + ' srcChips=' + qa('#ad-list .ad-chip.src').length + ' crLink=' + !!q('#ad-head a[href*="cryptorank.io"]'));
+        if (qa('#ad-list .ad-sub').length !== 4 || qa('#ad-list .ad-item').length !== 4) throw new Error('airdrop groups missing');
         if (qa('#ad-list .ad-chip.src')[0].textContent !== 'DeFiLlama') throw new Error('airdrop source chip missing');
+        if (!qa('#ad-list .ad-chip.pot').length || !q('#ad-head a[href*="cryptorank.io"]')) throw new Error('ico monitor missing');
+        if (txt('#ad-head').indexOf('销售监控') < 0) throw new Error('sales kpi missing');
         if (txt('#ad-news-src').indexOf('2 家媒体') < 0) throw new Error('news source count wrong');
       } finally { C.airdrop = orig; }
     }],

@@ -1028,6 +1028,92 @@ async function fetchDefiLlama(notes) {
   }
 }
 
+/** ICO Drops：活跃代币销售/激励活动 + 即将 TGE 日历（CryptoRank upcoming-ico 的免密钥同类替代） */
+function parseIcoDropsRows(html) {
+  const chunks = String(html || '').split('<li class="Tbl-Row Tbl-Row--usual"').slice(1);
+  return chunks.map(function (chunk) {
+    const row = chunk.split('<li class="Tbl-Row')[0];
+    const nm = /<p class="Cll-Project__name[^>]*>([\s\S]*?)<\/p>/.exec(row);
+    const tk = /<p class="Cll-Project__ticker">([\s\S]*?)<\/p>/.exec(row);
+    const lk = /<a class="Cll-Project__link" href="([^"]+)"/.exec(row);
+    const name = nm ? plain(nm[1]) : '';
+    if (!name) return null;
+    const cell = function (key) {
+      const re = new RegExp('Tbl-Row__item--' + key + '">([\\s\\S]*?)(?=<div class="Tbl-Row__item|$)');
+      const m = re.exec(row);
+      if (!m) return '';
+      // 仅取标签之间的纯文本，避开 Alpine.js x-data/x-bind 表达式里的 < > 符号
+      const parts = [];
+      const rx = />([^<>]*)</g;
+      let q;
+      while ((q = rx.exec(m[1]))) {
+        const t = decodeEnt(q[1]).replace(/&nbsp/g, ' ').replace(/&[a-z]+/gi, ' ').replace(/\s+/g, ' ').trim();
+        if (!t || /[{};=<>]/.test(t) || /^(?:—|--|––)$/.test(t)) continue;
+        if (parts.indexOf(t) < 0) parts.push(t);
+      }
+      return parts.join(' ').replace(/\s+\+\d+$/, '').trim();
+    };
+    const tooltips = function (key) {
+      const re = new RegExp('Tbl-Row__item--' + key + '">([\\s\\S]*?)(?=<div class="Tbl-Row__item|$)');
+      const m = re.exec(row);
+      return m ? Array.from(m[1].matchAll(/data-tooltip-text="([^"]+)"/g))
+        .map(function (q) { return decodeEnt(q[1]); })
+        .filter(function (x, i, a) {
+          return x && a.indexOf(x) === i && !/^(Calculated|More Details|The token is traded on the market)$/i.test(x);
+        }) : [];
+    };
+    const investors = tooltips('investors');
+    const chains = tooltips('ecosystem');
+    const slug = lk ? lk[1].replace(/^\/+|\/+$/g, '') : '';
+    return {
+      name: name.slice(0, 80),
+      ticker: tk ? plain(tk[1]).slice(0, 20) : '',
+      url: /^https?:/.test(lk ? lk[1] : '') ? lk[1] : 'https://icodrops.com/' + encodeURIComponent(slug),
+      sourceUrl: 'https://icodrops.com/category/upcoming-ico/',
+      round: cell('round').slice(0, 60),
+      raised: cell('raised').slice(0, 30),
+      preValuation: cell('pre-valuation').slice(0, 30),
+      category: cell('categories').slice(0, 40),
+      date: cell('date').slice(0, 30),
+      tvl: cell('tvl').slice(0, 30),
+      days: cell('since-start').slice(0, 20),
+      tge: cell('tge').slice(0, 30),
+      investments: cell('investments').slice(0, 30),
+      investors: investors.slice(0, 4),
+      chains: chains.slice(0, 3),
+      src: 'ICO Drops'
+    };
+  }).filter(Boolean);
+}
+
+async function fetchIcoDrops(notes) {
+  const H = { 'user-agent': AIRDROP_UA, accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+  const urls = [
+    ['active', 'https://icodrops.com/category/active-ico/'],
+    ['ico', 'https://icodrops.com/category/upcoming-ico/']
+  ];
+  const res = await Promise.all(urls.map(async function (pair) {
+    try {
+      const html = await getText(pair[1], { headers: H }, 15000);
+      const rows = parseIcoDropsRows(html);
+      notes.push('icodrops-' + pair[0] + ':' + rows.length);
+      return { key: pair[0], rows: rows };
+    } catch (e) {
+      notes.push('icodrops-' + pair[0] + ':ERR ' + ((e && e.message) || e));
+      return { key: pair[0], rows: [] };
+    }
+  }));
+  const out = { active: [], ico: [] };
+  res.forEach(function (r) {
+    const srcUrl = r.key === 'ico' ? 'https://icodrops.com/category/upcoming-ico/' : 'https://icodrops.com/category/active-ico/';
+    out[r.key] = r.rows.slice(0, 30).map(function (x) {
+      x.sourceUrl = srcUrl;
+      return x;
+    });
+  });
+  return out;
+}
+
 const AIRDROP_TITLE_KW = /空投|airdrop|白名单|whitelist|测试网|testnet|TGE|token generation|积分|points|claim|eligibility/i;
 const AIRDROP_FEEDS = [
   { id: 'panews', name: 'PANews', url: 'https://www.panewslab.com/zh/rss/newsflash.xml', lang: 'zh', cap: 6, days: 7, filter: true, kind: '快讯' },
@@ -1176,9 +1262,10 @@ async function translateSegments(segs, notes, env) {
 
 export async function liveAirdrops(env) {
   const now = Date.now(), z = shanghai(now), notes = [];
-  const [village, llama, feedLists] = await Promise.all([
+  const [village, llama, icoDrops, feedLists] = await Promise.all([
     fetchAirdropVillage(notes),
     fetchDefiLlama(notes),
+    fetchIcoDrops(notes),
     Promise.all(AIRDROP_FEEDS.map(function (fd) { return parseAirdropFeed(fd, now, notes); }))
   ]);
   const merged = [];
@@ -1221,12 +1308,12 @@ export async function liveAirdrops(env) {
   }
 
   return {
-    src: 'AirdropVillage · DeFiLlama · AirdropAlert · 公开 RSS（云端聚合 · 英文已译中文）',
+    src: 'AirdropVillage · DeFiLlama · ICO Drops · AirdropAlert · 公开 RSS（云端聚合 · 英文已译中文）',
     at: now,
     data: {
       at: now,
       updatedAt: z.stamp + ' UTC+8',
-      lists: { village: village, llama: llama },
+      lists: { village: village, llama: llama, active: icoDrops.active, ico: icoDrops.ico },
       news: news,
       diag: notes.join(' · ')
     }

@@ -136,15 +136,16 @@
 
 /* ================= 空投视图 ================= */
 #view-airdrop.active { display: flex; flex-direction: column; gap: 12px; }
-.ad-head { display: grid; grid-template-columns: 1fr 1fr 1.15fr auto; gap: 10px; padding: 11px 12px; align-items: stretch; }
+.ad-head { display: grid; grid-template-columns: 1fr 1fr 1fr 1.1fr auto; gap: 10px; padding: 11px 12px; align-items: stretch; }
 .ad-kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--w03); min-width: 0; }
 .ad-kpi .l { font-size: 9.5px; font-weight: 700; letter-spacing: 1px; color: var(--muted); }
 .ad-kpi .v { font-size: 24px; font-weight: 700; line-height: 1.15; letter-spacing: -.5px; color: var(--text); }
 .ad-kpi .v.acc { color: var(--cyan); }
 .ad-kpi .s { font-size: 9.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ad-meta-col { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; }
-.ad-btn { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line2); background: var(--glass); color: var(--cyan); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.ad-btn { display: inline-block; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line2); background: var(--glass); color: var(--cyan); font-size: 11px; font-weight: 700; white-space: nowrap; text-decoration: none; }
 .ad-btn:hover { border-color: var(--cyan); background: rgba(56,225,255,.08); }
+.ad-btn-row { display: flex; align-items: center; gap: 6px; }
 .ad-btn:disabled { opacity: .55; cursor: wait; }
 .ad-upd { font-size: 9px; color: var(--dim); white-space: nowrap; }
 .ad-row { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.06fr 0.94fr; gap: 12px; }
@@ -174,6 +175,8 @@
 .ad-chip.hard { color: var(--red); border-color: rgba(255,84,112,.42); background: rgba(255,84,112,.12); }
 .ad-chip.src { color: var(--cyan); border-color: rgba(56,225,255,.4); background: rgba(56,225,255,.1); }
 .ad-chip.pot { color: var(--amber); border-color: rgba(255,180,71,.42); background: rgba(255,180,71,.12); flex: 0 0 auto; }
+.ad-tk { font-family: var(--mono); font-size: 10px; font-weight: 600; color: var(--dim); letter-spacing: .4px; }
+.ad-nm .ad-chip { flex: 0 0 auto; }
 .ad-arrow { color: var(--dim); font-size: 13px; }
 .ad-item:hover .ad-arrow { color: var(--cyan); }
 .ad-sub { display: flex; align-items: center; gap: 8px; margin-top: 7px; padding: 3px 2px 1px; font-size: 9.5px; font-weight: 700; letter-spacing: .8px; color: var(--muted); }

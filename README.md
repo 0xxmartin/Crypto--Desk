@@ -23,7 +23,7 @@
 | 行情（market） | 现货行情、K 线、多交易所报价、盘口与成交；秒级 WebSocket 现价 |
 | 衍生品（deriv） | 资金费率、未平仓量、多空比、基差、主动买卖比及 24 期历史图表 |
 | 链上（chain） | 链上恐慌数据、网络指标与实时资讯 |
-| 空投（airdrop） | 活跃/潜在空投清单（AirdropVillage、DeFiLlama）与 7 路资讯源（每日更新，英文自动译中文） |
+| 空投（airdrop） | 活跃/潜在空投清单（AirdropVillage、DeFiLlama）、代币销售监控（ICO Drops 活跃 + 即将 TGE）与 7 路资讯源（每日更新，英文自动译中文） |
 | 交易计划（plan） | 短期交易参考（7 因子 + 事实建议 + A/B/C 方案）、关键价位、触发信号，以及手动盘 / 事件触发机器人盘 / 独立套利盘三本虚拟模拟盘 |
 | 套利（arb） | 资金费率年化、期现基差、净 Carry、回本天数、跨所净价差、24 期费率历史、费率敏感度、全自选扫描与第三本模拟盘 |
 | 观点（call） | 研究观点，引用实时资讯生成 |
@@ -129,6 +129,7 @@ cd worker && echo "你的RUN_KEY" | npx wrangler secret put RUN_KEY
 空投来源（均为免密钥公开源，云端自动抓取并按项目/标题去重）：
 
 - **清单**：AirdropVillage（活跃空投 + 编辑精选）、DeFiLlama（无代币 DeFi 协议，按 TVL 排序，标注「潜在空投」，非项目官宣）
+- **代币销售监控**：ICO Drops 的「Active」（含 Possible Retrodrop / Incentivized Activities / IDO / IEO）与「Upcoming ICO」（即将 TGE / 代币销售，含轮次、募集额、估值、分类、链与投资方），作为 CryptoRank `/zh/upcoming-ico` 的免密钥同类替代；页面顶部保留 CryptoRank 手动查看入口（其全站 Cloudflare 人机验证且 API v3 需付费密钥，无法自动抓取）
 - **资讯**：PANews、Odaily 星球日报、crypto.news · Airdrop、Airdrops.io、AirdropAlert，以及 Google News 中/英文空投定向聚合（仅保留一线加密媒体白名单）
 
 模拟盘与套利盘均为**虚拟资金推演**，只读公开行情，不连接交易所下单，不涉及真实资产；空投信息为公开资讯聚合，不构成参与建议。
